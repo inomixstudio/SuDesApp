@@ -436,12 +436,6 @@
                                               ToolTip="Pilih desa/kelurahan — nama desa dan kode pos terisi otomatis"/>
                                 </Grid>
 
-                                <TextBlock Text="{Binding CatatanPilihanWilayah, Mode=OneWay}" TextWrapping="Wrap"
-                                           FontSize="11" Margin="0,8,0,0"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                           Visibility="{Binding AdaCatatanPilihanWilayah, Converter={StaticResource BoolToVis}}"
-                                           AutomationProperties.Name="Keterangan pilihan wilayah"/>
-
                                 <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="6" Padding="8,6"
                                         Margin="0,8,0,0"
                                         Visibility="{Binding AdaRingkasanPilihanWilayah, Converter={StaticResource BoolToVis}}">
@@ -530,6 +524,16 @@
                                 </StackPanel>
                             </Grid>
 
+                            <!-- Keterangan keadaan pilihan: hidup pada KEDUA mode. Dulu
+                                 hanya ada di dalam panel mode pilih, sehingga pesan
+                                 "data desa tidak ditemukan di data wilayah" dan
+                                 "isian manual dipakai" tidak pernah sampai ke layar. -->
+                            <TextBlock Text="{Binding CatatanPilihanWilayah, Mode=OneWay}" TextWrapping="Wrap"
+                                       FontSize="11" Margin="0,8,0,0"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Visibility="{Binding AdaCatatanPilihanWilayah, Converter={StaticResource BoolToVis}}"
+                                       AutomationProperties.Name="Keterangan pilihan wilayah"/>
+
                             <!-- ===== Alamat, kodepos, email: sama pada kedua mode ===== -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -613,9 +617,6 @@
                                     <TextBlock Text="{Binding InfoPejabatKepala, Mode=OneWay}"
                                                FontSize="11" Margin="0,0,0,4"
                                                Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    <TextBlock Text="Dipakai pada surat yang ditandatangani Kepala Desa."
-                                               FontSize="11" Margin="0,0,0,4"
-                                               Foreground="{DynamicResource TextSecondaryBrush}" Visibility="Collapsed"/>
                                 </StackPanel>
 
                                 <!-- NIP pejabat: hanya tercetak untuk Kelurahan (Lurah, ASN). -->
@@ -749,7 +750,8 @@
                                     <Border Background="{DynamicResource PanelBrush}"
                                             BorderBrush="{DynamicResource BorderBrush}"
                                             BorderThickness="1" CornerRadius="8" Padding="8"
-                                            HorizontalAlignment="Left">
+                                            HorizontalAlignment="Left"
+                                            Visibility="{Binding AdaLogo, Converter={StaticResource BoolToVis}}">
                                         <Image Source="{Binding JalurLogo, Mode=OneWay}" Height="72" Stretch="Uniform"
                                                HorizontalAlignment="Left"
                                                AutomationProperties.Name="Pratinjau logo kop"/>

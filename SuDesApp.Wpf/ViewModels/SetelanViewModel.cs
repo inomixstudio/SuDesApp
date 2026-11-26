@@ -151,12 +151,33 @@ namespace SuDesApp.Wpf.ViewModels
         private string? _kodeKabupatenTerakhir;
 
         /// <summary>
+        /// Benar bila data desa tersimpan sudah dipasang ke isian (lihat
+        /// <see cref="TerapkanDataDesa"/>). Sebelum itu halaman hanya berisi kolom
+        /// kosong, dan menyimpannya mengosongkan nama wilayah, alamat, dan pejabat
+        /// desa yang sebenarnya — karena itu tombol Simpan dikunci sampai data terpasang.
+        /// </summary>
+        private bool _dataTerpasang;
+
+        /// <summary>
         /// Dipanggil navigasi setiap halaman dibuka..Idempotent: hanya memuat
         /// sekali per sesi; kunjungan berikutnya langsung memakai isian yang ada.
         /// </summary>
         public async Task DibukaAsync()
         {
-            if (_sudahDimuatPermintaan) return;
+            if (_sudahDimuatPermintaan)
+            {
+                // Halaman bertahan seumur sesi (VM tidak dibangun ulang), padahal
+                // keterangan halaman mengajak pengguna menaruh berkas lambang kabupaten
+                // lalu "buka lagi halaman ini". Isian pengguna tidak disentuh — hanya
+                // daftar gambar yang dibaca ulang supaya petunjuk itu benar.
+                await JalankanDiUtasHalamanAsync(() =>
+                {
+                    SegarkanLambangKabupaten(pilihOtomatis: false);
+                    SegarkanLogoEfektif();
+                });
+                return;
+            }
+
             _sudahDimuatPermintaan = true;
             await LoadAsync();
         }

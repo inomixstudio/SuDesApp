@@ -267,9 +267,20 @@ namespace SuDesApp.Wpf.ViewModels
                     // belum menyimpan kolom ini, jadi barulah tersimpan setelah pengguna
                     // menekan Simpan — karena itu keadaannya diberitahukan di sini.
                     bool jenisBaru = SinkronkanJenisKabupatenDariPilihan();
-                    CatatanPilihanWilayah = jenisBaru
-                        ? "Wilayah desa yang tersimpan dikenali dari data wilayah bawaan — pilihan dan penulisan kop " +
-                          "sudah disiapkan. Tekan Simpan agar jenis wilayahnya (Kabupaten/Kota) ikut tersimpan."
+
+                    // Jenis lembaga juga: pada mode pilih tidak ada pilihan Desa/Kelurahan
+                    // di layar (wilayah yang dikenali sudah menetapkannya), jadi tanpa
+                    // baris ini desa lama berjenis kelurahan selamanya tercetak
+                    // "PEMERINTAH DESA …" dengan penandatangan Kepala Desa.
+                    bool lembagaBaru = SinkronkanJenisLembagaDariPilihan();
+
+                    // Kode Kemendagri kabupaten: sumber aturan penomoran per daerah.
+                    bool kodeBaru = KodeDaerahBerubah();
+
+                    CatatanPilihanWilayah = jenisBaru || lembagaBaru || kodeBaru
+                        ? "Wilayah desa yang tersimpan dikenali dari data wilayah bawaan — pilihan dan jenis " +
+                          "wilayah/lembaga sudah disiapkan. Tekan Simpan agar jenis wilayah, kode daerah, " +
+                          "dan aturan penomorannya ikut tersimpan."
                         : "Wilayah desa yang tersimpan dikenali dari data wilayah bawaan — pilihan sudah disiapkan.";
                     break;
 
@@ -308,7 +319,15 @@ namespace SuDesApp.Wpf.ViewModels
                     break;
 
                 default:
+                    // Berkas data wilayah tidak terbaca: isian manual dipakai dan
+                    // alasannya disebutkan, bukan dibiarkan diam-diam.
                     ModeIsiManual = true;
+                    if (!WilayahTersedia)
+                    {
+                        CatatanPilihanWilayah =
+                            "Data wilayah bawaan tidak terbaca, jadi nama wilayah diketik manual. " +
+                            "Kop surat tetap memakai ejaan yang Anda tulis.";
+                    }
                     break;
             }
 
@@ -408,9 +427,6 @@ namespace SuDesApp.Wpf.ViewModels
             // Jenis wilayah mengikuti kabupaten/kota yang dipilih, sehingga kop surat
             // mencetak “PEMERINTAH KOTA …” atau “PEMERINTAH KABUPATEN …” dengan benar.
             SinkronkanJenisKabupatenDariPilihan();
-            // Jenis lembaga juga: wilayah yang dikenali bawaannya jelas
-            // kelurahan atau desa — kop dan jabatan penandatangan mengikutinya.
-            SinkronkanJenisLembagaDariPilihan();
 
             // Jenis lembaga ikut pilihan desa/kelurahan: Kepala Desa untuk Desa,
             // Lurah + NIP untuk Kelurahan.

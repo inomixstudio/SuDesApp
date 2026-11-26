@@ -137,15 +137,39 @@ namespace SuDesApp.Wpf.ViewModels
         }
 
         /// <summary>
+        /// Permintaan membuka halaman Pengaturan Surat pada bagian tertentu. Dipasang
+        /// oleh <c>MainWindowViewModel</c> — satu-satunya pemilik ViewModel bertahan
+        /// halaman ini — supaya semua tombol memakai jalur menu.
+        /// </summary>
+        public event Action<int>? MintaBukaPengaturanSurat;
+
+        /// <summary>
         /// Buka halaman Pengaturan Surat tepat pada salah satu bagiannya.
         /// Dipakai tombol "Isi Data Desa" pada peringatan data desa contoh
         /// (bagian 0 = Data Desa).
+        ///
+        /// <para>
+        /// Halaman ini SENGAJA tidak dibangun di sini. <c>SetelanViewModel</c>
+        /// terdaftar transien dan isian/pratinjaunya baru terisi setelah
+        /// <c>DibukaAsync()</c> (dipanggil jalur menu). Menyelesaikan VM baru di
+        /// sini pernah menampilkan form kosong dengan tombol Simpan yang hidup:
+        /// satu ketikan lalu Simpan menimpa nama kecamatan, kabupaten, alamat,
+        /// dan pejabat desa menjadi kosong. Karena itu permintaan diserahkan ke
+        /// pemilik ViewModel bertahan — jalur yang sama dengan menunya.
+        /// </para>
         /// </summary>
         public void ShowSetelanBagianSurat(int bagian)
         {
-            var setelan = _serviceProvider.GetRequiredService<SetelanViewModel>();
-            setelan.TampilkanBagian(bagian);
-            CurrentView = setelan;
+            var permintaan = MintaBukaPengaturanSurat;
+            if (permintaan is null)
+            {
+                // Tidak ada yang memiliki halaman ini (window belum siap).
+                // Lebih baik tidak berpindah daripada menampilkan form kosong.
+                _logger.LogWarning("Permintaan membuka Pengaturan Surat bagian {Bagian} tidak memiliki penjaga jalur.", bagian);
+                return;
+            }
+
+            permintaan(bagian);
         }
 
         /// <summary>

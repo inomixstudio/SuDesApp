@@ -113,7 +113,25 @@ namespace SuDesApp.Wpf.ViewModels
             OnPropertyChanged(nameof(InfoPejabatKepala));
         }
         public string Alamat { get => _alamat; set { if (SetProperty(ref _alamat, value)) OnFieldChanged(); } }
-        public string Kodepos { get => _kodepos; set { if (SetProperty(ref _kodepos, value)) OnFieldChanged(); } }
+
+        /// <summary>
+        /// Kodepos. Keterangannya (<see cref="InfoKodepos"/>) menyebut kodepos "terisi
+        /// otomatis dari data wilayah" hanya selama isian masih sama dengan saran —
+        /// jadi keterangan itu ikut disegarkan setiap kali kolomnya diubah, tidak
+        /// menunggu pilihan wilayah diganti.
+        /// </summary>
+        public string Kodepos
+        {
+            get => _kodepos;
+            set
+            {
+                if (SetProperty(ref _kodepos, value))
+                {
+                    OnPropertyChanged(nameof(InfoKodepos));
+                    OnFieldChanged();
+                }
+            }
+        }
 
 
     }

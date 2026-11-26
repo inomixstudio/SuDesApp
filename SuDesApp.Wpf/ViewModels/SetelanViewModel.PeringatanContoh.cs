@@ -126,8 +126,33 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Hitung ulang HasChanges dengan membandingkan nilai form terhadap snapshot tersimpan.</summary>
         private void OnFieldChanged()
         {
+            // Halaman yang datanya belum dipasang tidak boleh menyalakan Simpan:
+            // seluruh isian masih kosong dan menyimpannya menimpa data desa yang
+            // sebenarnya (jalur lama pernah membuka halaman ini tanpa DibukaAsync).
+            if (!_dataTerpasang)
+            {
+                return;
+            }
+
             HasChanges = HasDataChanged();
             PerbaruiPeringatanContoh();
+        }
+
+        /// <summary>
+        /// Benar bila kabupaten terpilih membawa kode Kemendagri yang belum tersimpan
+        /// pada data desa. Kode inilah yang memilih aturan penomoran per daerah, jadi
+        /// data lama (tanpa kode) perlu ikut disimpan saat wilayahnya dikenali.
+        /// Isian manual tanpa kabupaten terpilih tidak dihitung sebagai perubahan.
+        /// </summary>
+        private bool KodeDaerahBerubah()
+        {
+            string? kode = _pemilih.KabupatenTerpilih?.Kode?.Trim();
+            if (string.IsNullOrEmpty(kode))
+            {
+                return false;
+            }
+
+            return !string.Equals(kode, _snapshot.KodeKabupaten?.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Padanan HasDataChanged WinForms: bandingkan (trim + ignore case) terhadap snapshot.</summary>
@@ -147,7 +172,9 @@ namespace SuDesApp.Wpf.ViewModels
                    !string.Equals(_golCamat?.Trim(), _snapshot.GolCamat, StringComparison.OrdinalIgnoreCase) ||
                    // Jenis lembaga dan NIP pejabat ikut mengikatan tombol Simpan.
                    !string.Equals(_jenisLembaga, _snapshot.JenisLembaga, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_nipKepalaDesa?.Trim(), _snapshot.NipKepalaDesa, StringComparison.OrdinalIgnoreCase);
+                   !string.Equals(_nipKepalaDesa?.Trim(), _snapshot.NipKepalaDesa, StringComparison.OrdinalIgnoreCase) ||
+                   // Kode daerah (sumber aturan penomoran per kabupaten) juga perubahan nyata.
+                   KodeDaerahBerubah();
         }
 
         private async Task LoadAsync()
@@ -214,6 +241,7 @@ namespace SuDesApp.Wpf.ViewModels
         private void TerapkanDataDesa(DesaData data)
         {
             _snapshot = data;
+            _dataTerpasang = true;
 
             _namaDesa = _snapshot.NamaDesa ?? string.Empty;
             _kecamatan = _snapshot.Kecamatan ?? string.Empty;
@@ -234,7 +262,6 @@ namespace SuDesApp.Wpf.ViewModels
             OnPropertyChanged(nameof(Kabupaten));
             SegarkanJenisKabupaten();
             SegarkanJenisLembaga();
-            OnPropertyChanged(nameof(NipKepalaDesa));
             OnPropertyChanged(nameof(Alamat));
             OnPropertyChanged(nameof(Kodepos));
             OnPropertyChanged(nameof(Email));
@@ -253,6 +280,11 @@ namespace SuDesApp.Wpf.ViewModels
         /// Batal: buang seluruh perubahan yang belum disimpan, kembalikan form
         /// ke nilai tersimpan terakhir (snapshot) — tanpa menyentuh database —
         /// lalu tutup halaman kembali ke tampilan default.
+        ///
+        /// Setiap kolom yang dikembalikan WAJIB diberitahukan: halaman ini bertahan
+        /// seumur sesi dan view-nya di-cache, sehingga tanpa PropertyChanged isian
+        /// yang dibuang tetap terbaca di layar saat halaman dibuka lagi (dan
+        /// bisa ikut tersimpan kembali).
         /// </summary>
         private async Task CancelAsync()
         {
@@ -267,19 +299,33 @@ namespace SuDesApp.Wpf.ViewModels
                 _alamat = _snapshot.Alamat ?? string.Empty;
                 _kodepos = _snapshot.Kodepos ?? string.Empty;
                 _email = _snapshot.Email ?? string.Empty;
-            _kepalaDesa = _snapshot.KepalaDesa ?? string.Empty;
-            _sekdes = _snapshot.SekretarisDesa ?? string.Empty;
-            _namaCamat = _snapshot.NamaCamat ?? string.Empty;
-            _nipCamat = _snapshot.NipCamat ?? string.Empty;
-            _golCamat = _snapshot.GolCamat ?? string.Empty;
-            _nipKepalaDesa = _snapshot.NipKepalaDesa ?? string.Empty;
+                _kepalaDesa = _snapshot.KepalaDesa ?? string.Empty;
+                _sekdes = _snapshot.SekretarisDesa ?? string.Empty;
+                _namaCamat = _snapshot.NamaCamat ?? string.Empty;
+                _nipCamat = _snapshot.NipCamat ?? string.Empty;
+                _golCamat = _snapshot.GolCamat ?? string.Empty;
+                _nipKepalaDesa = _snapshot.NipKepalaDesa ?? string.Empty;
 
-            OnPropertyChanged(nameof(NamaDesa));
-            OnPropertyChanged(nameof(Kecamatan));
-            OnPropertyChanged(nameof(Kabupaten));
-            SegarkanJenisKabupaten();
-            SegarkanJenisLembaga();
-            OnPropertyChanged(nameof(NipKepalaDesa));
+                OnPropertyChanged(nameof(NamaDesa));
+                OnPropertyChanged(nameof(Kecamatan));
+                OnPropertyChanged(nameof(Kabupaten));
+                SegarkanJenisKabupaten();
+                SegarkanJenisLembaga();
+                OnPropertyChanged(nameof(NipKepalaDesa));
+                OnPropertyChanged(nameof(Alamat));
+                OnPropertyChanged(nameof(Kodepos));
+                OnPropertyChanged(nameof(Email));
+                OnPropertyChanged(nameof(KepalaDesa));
+                OnPropertyChanged(nameof(Sekdes));
+                OnPropertyChanged(nameof(NamaCamat));
+                OnPropertyChanged(nameof(NipCamat));
+                OnPropertyChanged(nameof(GolCamat));
+
+                // Batal mengembalikan isian ke database: tombol Simpan ikut mati dan
+                // lencana "sudah sesuai data tersimpan" pada pratinjau benar kembali.
+                HasChanges = false;
+                StatusPesan = "Perubahan yang belum disimpan dibatalkan";
+                PerbaruiPeringatanContoh();
                 await SiapkanPilihanWilayahAsync(_snapshot);
 
                 // Halaman ditutup dari utas halaman, sama seperti semua perubahan
@@ -383,6 +429,9 @@ namespace SuDesApp.Wpf.ViewModels
             if (errorMessages.Count > 0)
             {
                 var errorMessage = "Perbaiki data berikut:\n\u2022 " + string.Join("\n\u2022 ", errorMessages);
+                // Statusbar ikut memberi tahu: pengguna yang hanya menutup dialog
+                // tetap tahu bahwa perubahannya belum tersimpan.
+                StatusPesan = "Belum disimpan — ada isian yang perlu diperbaiki";
                 _ = _messageService.ShowWarningAsync(errorMessage);
                 return false;
             }

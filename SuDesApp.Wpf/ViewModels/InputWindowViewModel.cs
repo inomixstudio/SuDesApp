@@ -176,9 +176,11 @@ namespace SuDesApp.Wpf.ViewModels
         {
             try
             {
-                var setelan = _serviceProvider.GetRequiredService<SetelanViewModel>();
-                setelan.TampilkanBagian(0);   // bagian 1: Data Desa
-                _navigation.Navigate(setelan);
+                // Serahkan ke jalur menu (VM bertahan + DibukaAsync). Menyelesaikan
+                // SetelanViewModel di sini dulu menghasilkan form KOSONG: data desa,
+                // pilihan wilayah, ukuran kertas, dan logo belum dimuat, sementara
+                // tombol Simpan tetap bisa ditekan dan menulis separuh data ke database.
+                _navigation.ShowSetelanBagianSurat(0);   // bagian 0: Data Desa
             }
             catch (Exception ex)
             {

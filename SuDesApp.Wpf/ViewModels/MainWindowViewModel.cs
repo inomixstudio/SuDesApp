@@ -229,6 +229,12 @@ namespace SuDesApp.Wpf.ViewModels
                 CurrentView = view;
                 PantauJudulHalaman(view);
             };
+
+            // Tombol "Atur di Pengaturan Surat" pada halaman lain (Formulir,
+            // Pratinjau PDF, banner form surat) diarahkan ke jalur menu yang sama:
+            // ViewModel bertahan + view cache + DibukaAsync. NavigationService tidak
+            // boleh membangun halamannya sendiri — VM baru berarti form kosong.
+            _navigation.MintaBukaPengaturanSurat += bagian => _ = ShowSettingsAsync(bagian);
             ShowRegisterCommand = new AsyncRelayCommand(ShowRegisterSuratAsync);
             ShowSettingsCommand = new AsyncRelayCommand(() => ShowSettingsAsync());
             ShowFormulirCommand = new AsyncRelayCommand(ShowFormulirAsync);
