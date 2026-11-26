@@ -196,7 +196,7 @@ namespace SuDesApp.Wpf.ViewModels
 
             BatalkanKopCetakLama();
             var batal = _kopCetakBatal = new CancellationTokenSource();
-            _ = MuatKopCetakAsync(desa, logoPath, _ukuranKertas, batal.Token);
+            _ = MuatKopCetakAsync(desa, logoPath, _ukuranKertas, batal);
         }
 
         private void BatalkanKopCetakLama()
@@ -211,14 +211,26 @@ namespace SuDesApp.Wpf.ViewModels
         }
 
         private async Task MuatKopCetakAsync(
-            DesaData desa, string? logoPath, UkuranKertasSurat ukuran, CancellationToken batal)
+            DesaData desa, string? logoPath, UkuranKertasSurat ukuran, CancellationTokenSource batal)
         {
+            var token = batal.Token;
             try
             {
                 // Ketikan cepat tidak perlu merender setiap huruf: tunggu sampai diam.
-                await Task.Delay(350, batal);
-                var gambar = await KopSuratPratinjauService.BuatAsync(desa, logoPath, ukuran, batal);
-                if (!batal.IsCancellationRequested) PratinjauKopGambar = gambar;
+                await Task.Delay(350, token);
+                var gambar = await KopSuratPratinjauService.BuatAsync(desa, logoPath, ukuran, token);
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                PratinjauKopGambar = gambar;
+                if (gambar is null)
+                {
+                    // Render mengembalikan kosong: jangan kunci nilainya, coba lagi
+                    // pada perubahan berikutnya (lihat LupakanKunciKopCetak).
+                    LupakanKunciKopCetak(batal);
+                }
             }
             catch (OperationCanceledException)
             {
@@ -228,7 +240,24 @@ namespace SuDesApp.Wpf.ViewModels
             {
                 // Pratinjau hanya bantuan tampilan: isian tetap bisa disimpan walau
                 // gambar kop gagal dibuat (mis. berkas logo hilang).
+                LupakanKunciKopCetak(batal);
                 _logger.LogWarning(ex, "Gagal membuat pratinjau kop surat.");
+            }
+        }
+
+        /// <summary>
+        /// Buang kunci penahan render ulang. <see cref="PerbaruiKopCetak"/> memakai kunci
+        /// itu untuk tidak merender dua kali nilai yang sama — kalau kunci dipasang
+        /// lebih dulu dan rendernya gagal, kop tetap kosong sampai isian lain berubah
+        /// (gejala: pratinjau "mati" setelah sekali gagal). Hanya permintaan terkini
+        /// yang boleh membuka kuncinya, supaya permintaan lama yang dibatalkan tidak
+        /// membatalkan penahan permintaan baru.
+        /// </summary>
+        private void LupakanKunciKopCetak(CancellationTokenSource batal)
+        {
+            if (ReferenceEquals(_kopCetakBatal, batal))
+            {
+                _kopCetakKunci = string.Empty;
             }
         }
 

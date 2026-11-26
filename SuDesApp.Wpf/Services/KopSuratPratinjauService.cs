@@ -38,7 +38,13 @@ namespace SuDesApp.Wpf.Services
             UkuranKertasSurat ukuranKertas,
             CancellationToken cancellationToken = default)
         {
-            byte[] pdf = KopSuratCetak.BuatPdf(desa, logoPath, ukuranKertas);
+            // Menyusun PDF kop bukan pekerjaan ringan: tata letak kop dihitung lalu
+            // berkas logo dibuka dan didekode. Metode ini dipanggil dari utas UI
+            // (pratinjau mengikuti isian), jadi pengerjaannya dipindah ke utas latar
+            // supaya mengetik di Pengaturan Surat tidak patah-patah.
+            byte[] pdf = await Task.Run(
+                () => KopSuratCetak.BuatPdf(desa, logoPath, ukuranKertas),
+                cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 
             await using var dokumen = await Document.LoadAsync(pdf, cancellationToken).ConfigureAwait(false);
