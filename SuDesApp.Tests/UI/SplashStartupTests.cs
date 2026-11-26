@@ -20,37 +20,18 @@ namespace SuDesApp.Tests.UI
         [Fact]
         public void JendelaSplash_memuatVersi()
         {
-            Exception? galat = null;
-
-            var utas = new Thread(() =>
+            // Utas STA + Application bersama (lihat UtasWpf).
+            UtasWpf.Jalankan(() =>
             {
-                try
-                {
-                    if (Application.Current is null)
-                    {
-                        var app = new App();
-                        app.InitializeComponent();
-                    }
+                UtasWpf.PastikanAplikasi();
 
-                    var splash = new SplashStartupWindow();
-                    splash.Measure(new Size(500, 300));
-                    splash.Arrange(new Rect(0, 0, 500, 300));
+                var splash = new SplashStartupWindow();
+                splash.Measure(new Size(500, 300));
+                splash.Arrange(new Rect(0, 0, 500, 300));
 
-                    var teks = SemuaTextBlock(splash).Select(t => t.Text ?? string.Empty).ToArray();
-                    Assert.Contains(teks, t => t.Contains(IdentitasAplikasi.VersiSingkat, StringComparison.Ordinal));
-                }
-                catch (Exception ex)
-                {
-                    galat = ex;
-                }
+                var teks = SemuaTextBlock(splash).Select(t => t.Text ?? string.Empty).ToArray();
+                Assert.Contains(teks, t => t.Contains(IdentitasAplikasi.VersiSingkat, StringComparison.Ordinal));
             });
-
-            utas.SetApartmentState(ApartmentState.STA);
-            utas.Start();
-            utas.Join();
-
-            if (galat is not null)
-                throw new Xunit.Sdk.XunitException("Splash gagal dimuat: " + galat);
         }
 
         private static IEnumerable<TextBlock> SemuaTextBlock(DependencyObject akar)

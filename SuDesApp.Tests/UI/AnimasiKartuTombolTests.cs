@@ -18,20 +18,7 @@ namespace SuDesApp.Tests.UI
     /// </summary>
     public sealed class AnimasiKartuTombolTests
     {
-        private static void JalankanSTA(Action aksi)
-        {
-            Exception? galat = null;
-            var utas = new Thread(() =>
-            {
-                try { aksi(); }
-                catch (Exception ex) { galat = ex; }
-            });
-            utas.SetApartmentState(ApartmentState.STA);
-            utas.Start();
-            utas.Join(TimeSpan.FromSeconds(30));
-            Assert.Null(galat?.ToString());
-            if (galat is not null) throw galat;
-        }
+        private static void JalankanSTA(Action aksi) => UtasWpf.Jalankan(aksi);
 
         [Fact]
         public void RenderTransform_awal_bukan_null_jadi_jangan_pakai_cek_null()
@@ -122,11 +109,7 @@ namespace SuDesApp.Tests.UI
             // thread uji setelah jendela ditutup.
             JalankanSTA(() =>
             {
-                if (Application.Current is null)
-                {
-                    var app = new SuDesApp.Wpf.App();
-                    app.InitializeComponent();
-                }
+                UtasWpf.PastikanAplikasi();
 
                 var gaya = (Style)Application.Current!.FindResource("IconButton");
                 var tombol = new Button { Style = gaya, Content = "x", Width = 30, Height = 30 };

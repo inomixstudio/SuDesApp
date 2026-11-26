@@ -135,13 +135,11 @@ public sealed class PintasanCetakTests
     [Fact]
     public void PratinjauPdf_mengikat_Ctrl_P_ke_perintah_cetak()
     {
-        var utas = new System.Threading.Thread(() =>
+        // Utas STA + Application bersama: membuat App sendiri di utas sendiri
+        // pernah mematikan seluruh proses uji (lihat UtasWpf).
+        UtasWpf.Jalankan(() =>
         {
-            if (System.Windows.Application.Current is null)
-            {
-                var app = new SuDesApp.Wpf.App();
-                app.InitializeComponent();
-            }
+            UtasWpf.PastikanAplikasi();
 
             var halaman = new SuDesApp.Wpf.Views.PdfPreviewView();
             var jendela = new System.Windows.Window
@@ -165,10 +163,7 @@ public sealed class PintasanCetakTests
             Assert.True(ikatan.Command!.CanExecute(null));
             ikatan.Command.Execute(null);   // tanpa dokumen: keluar awal, tidak mencetak
             jendela.Close();
-        });
-        utas.SetApartmentState(System.Threading.ApartmentState.STA);
-        utas.Start();
-        Assert.True(utas.Join(TimeSpan.FromSeconds(30)), "halaman pratinjau tidak selesai dibangun");
+        }, timeoutDetik: 30);
     }
 
     private static string CariAkarRepo()

@@ -20,66 +20,49 @@ namespace SuDesApp.Tests.UI
         [Fact]
         public void Halaman_dan_kamus_resource_dapat_dimuat()
         {
-            Exception? galat = null;
-
-            var utas = new Thread(() =>
+            // Satu utas STA bersama (lihat UtasWpf): beberapa kelas uji memuat XAML,
+            // dan dua instance Application dalam satu AppDomain menggagalkan seluruh
+            // proses uji, bukan hanya satu uji.
+            UtasWpf.Jalankan(() =>
             {
-                try
+                UtasWpf.PastikanAplikasi();
+
+                // Semua halaman/jendela ber-konstruktor tanpa parameter dimuat
+                // sungguhan (InitializeComponent menjalankan parser BAML dan
+                // resolusi StaticResource). Satu halaman yang rusak tidak boleh
+                // hanya lolos karena bukan bagian dari daftar pendek.
+                var jenisHalaman = typeof(App).Assembly.GetTypes()
+                    .Where(t => (t.Namespace == "SuDesApp.Wpf.Views"
+                            || t.Namespace == "SuDesApp.Wpf.Views.About")
+                        && typeof(FrameworkElement).IsAssignableFrom(t)
+                        && !t.IsAbstract
+                        && t.GetConstructor(Type.EmptyTypes) is not null)
+                    .OrderBy(t => t.Name)
+                    .ToArray();
+
+                Assert.NotEmpty(jenisHalaman);
+
+                var gagal = new List<string>();
+                foreach (var jenis in jenisHalaman)
                 {
-                    if (Application.Current is null)
+                    try
                     {
-                        var app = new App();
-                        app.InitializeComponent();
+                        Assert.NotNull(Activator.CreateInstance(jenis));
                     }
-
-                    // Semua halaman/jendela ber-konstruktor tanpa parameter dimuat
-                    // sungguhan (InitializeComponent menjalankan parser BAML dan
-                    // resolusi StaticResource). Satu halaman yang rusak tidak boleh
-                    // hanya lolos karena bukan bagian dari daftar pendek.
-                    var jenisHalaman = typeof(App).Assembly.GetTypes()
-                        .Where(t => (t.Namespace == "SuDesApp.Wpf.Views"
-                                || t.Namespace == "SuDesApp.Wpf.Views.About")
-                            && typeof(FrameworkElement).IsAssignableFrom(t)
-                            && !t.IsAbstract
-                            && t.GetConstructor(Type.EmptyTypes) is not null)
-                        .OrderBy(t => t.Name)
-                        .ToArray();
-
-                    Assert.NotEmpty(jenisHalaman);
-
-                    var gagal = new List<string>();
-                    foreach (var jenis in jenisHalaman)
+                    catch (Exception ex)
                     {
-                        try
-                        {
-                            Assert.NotNull(Activator.CreateInstance(jenis));
-                        }
-                        catch (Exception ex)
-                        {
-                            gagal.Add($"{jenis.Name}: {ex.GetType().Name}: {ex.Message} | dalam: {ex.InnerException?.GetType().Name} {ex.InnerException?.Message}");
-                        }
+                        gagal.Add($"{jenis.Name}: {ex.GetType().Name}: {ex.Message} | dalam: {ex.InnerException?.GetType().Name} {ex.InnerException?.Message}");
                     }
-
-                    Assert.True(
-                        gagal.Count == 0,
-                        $"XAML gagal dimuat pada {gagal.Count} halaman:\n" + string.Join("\n", gagal));
-
-                    // Kunci dari App.xaml harus benar-benar terdaftar, bukan
-                    // hanya tidak melempar saat halaman dibuat.
-                    Assert.NotNull(Application.Current!.Resources["BoolToVis"]);
                 }
-                catch (Exception ex)
-                {
-                    galat = ex;
-                }
+
+                Assert.True(
+                    gagal.Count == 0,
+                    $"XAML gagal dimuat pada {gagal.Count} halaman:\n" + string.Join("\n", gagal));
+
+                // Kunci dari App.xaml harus benar-benar terdaftar, bukan
+                // hanya tidak melempar saat halaman dibuat.
+                Assert.NotNull(Application.Current!.Resources["BoolToVis"]);
             });
-
-            utas.SetApartmentState(ApartmentState.STA);
-            utas.Start();
-            utas.Join();
-
-            if (galat is not null)
-                throw new Xunit.Sdk.XunitException("XAML gagal dimuat: " + galat);
         }
     }
 }
