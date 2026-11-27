@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SuDesApp.ControlSurat;
@@ -157,6 +158,195 @@ namespace SuDesApp.Tests.UI
         }
 
         /// <summary>
+        /// Jenis lembaga yang tersimpan (Kelurahan) harus tampil saat halaman dibuka, walau
+        /// wilayahnya tidak dikenali. Dulu TerapkanDataDesa tidak menyalinnya, sehingga
+        /// Simpan diam-diam menurunkan kelurahan menjadi Desa.
+        /// </summary>
+        [Fact]
+        public async Task Jenis_lembaga_tersimpan_tampil_saat_halaman_dibuka()
+        {
+            var (vm, _) = BuatSetelan(new DesaData
+            {
+                NamaDesa = "Tanjung Pura",
+                Kecamatan = "Kecamatan Fiktif",
+                Kabupaten = "Kabupaten Fiktif",
+                JenisLembaga = "Kelurahan",
+                NipKepalaDesa = "197001012000011001",
+            });
+
+            await vm.DibukaAsync();
+
+            Assert.True(vm.LembagaKelurahan);
+            Assert.Equal("197001012000011001", vm.NipKepalaDesa);
+        }
+
+        /// <summary>Batal mengembalikan pilihan Desa/Kelurahan ke nilai tersimpan, bukan hanya isian teks.</summary>
+        [Fact]
+        public async Task Batal_mengembalikan_jenis_lembaga_tersimpan()
+        {
+            var (vm, _) = BuatSetelan(new DesaData
+            {
+                NamaDesa = "Tanjung Pura",
+                Kecamatan = "Kecamatan Fiktif",
+                Kabupaten = "Kabupaten Fiktif",
+                JenisLembaga = "Kelurahan",
+            });
+            await vm.DibukaAsync();
+
+            vm.LembagaKelurahan = false;
+            vm.CancelCommand.Execute(null);
+
+            Assert.True(vm.LembagaKelurahan);
+        }
+
+        /// <summary>
+        /// Mode Desa membuang NIP pejabat saat disimpan, sehingga isian NIP yang tidak
+        /// valid tidak boleh menghalangi Simpan.
+        /// </summary>
+        [Fact]
+        public async Task NIP_pejabat_desa_tidak_menghalangi_simpan()
+        {
+            var pesan = new PesanPalsu();
+            var (vm, _) = BuatSetelan(new DesaData
+            {
+                NamaDesa = "Tanjung Pura",
+                Kecamatan = "Kecamatan Fiktif",
+                Kabupaten = "Kabupaten Fiktif",
+                JenisLembaga = "Desa",
+                Alamat = "Jl. Raya Tanjung Pura No. 1",
+                KepalaDesa = "Suryana",
+                SekretarisDesa = "Aminah",
+            }, pesan: pesan);
+            await vm.DibukaAsync();
+
+            vm.NipKepalaDesa = "12";
+            vm.Alamat = "Jl. Raya Tanjung Pura No. 2";
+            vm.SaveCommand.Execute(null);
+            for (int i = 0; i < 200 && vm.IsLoading; i++) await Task.Delay(50);
+
+            Assert.DoesNotContain(pesan.Peringatan, p => p.Contains("NIP"));
+            // Simpan harus benar-benar berhasil, bukan gagal diam-diam.
+            Assert.Empty(pesan.Galat);
+            // NIP yang tidak tersimpan di Desa tidak boleh membuat form tampak berubah terus.
+            Assert.False(vm.HasChanges);
+        }
+
+        /// <summary>
+        /// Kode Kemendagri kabupaten yang belum tersimpan adalah satu-satunya perubahan
+        /// yang dibawa pencocokan wilayah (data sebelum kolom KodeKabupaten ditulis
+        /// SettingsManager). Keterangannya menyuruh menekan Simpan, jadi tombolnya harus
+        /// menyala — dulu tidak ada yang menghitung ulang HasChanges di jalur ini,
+        /// sehingga tombol yang disuruh ditekan mati dan kode daerah tak pernah tersimpan.
+        /// </summary>
+        [Fact]
+        public async Task Kode_daerah_baru_menyalakan_simpan()
+        {
+            var (vm, _) = BuatSetelan(new DesaData
+            {
+                NamaDesa = "Karawang Kulon",
+                Kecamatan = "Karawang Barat",
+                Kabupaten = "Karawang",
+                // Jenis wilayah + lembaga sudah sesuai wilayah yang dikenali, jadi yang
+                // berubah hanya kode daerahnya.
+                JenisKabupaten = "Kabupaten",
+                JenisLembaga = "Kelurahan",
+                Alamat = "Jl. Raya Karawang Kulon No. 1",
+                Kodepos = "41311",
+                KepalaDesa = "Suryana",
+                SekretarisDesa = "Aminah",
+            }, DataWilayahAsli);
+
+            await vm.DibukaAsync();
+
+            Assert.Contains("Simpan", vm.CatatanPilihanWilayah, StringComparison.Ordinal);
+            Assert.True(vm.HasChanges, "Kode daerah baru adalah perubahan nyata yang disuruh disimpan.");
+            Assert.True(vm.SaveCommand.CanExecute(null));
+        }
+
+        /// <summary>
+        /// Data lama tanpa kolom JenisLembaga/JenisKabupaten dibaca sebagai "Desa" dan
+        /// "" — setara, bukan berbeda. Mengembalikan isian ke nilai tersimpan harus
+        /// mematikan Simpan lagi. Dulu perbandingannya mentah ("Desa" ≠ null), sehingga
+        /// halaman terus tampak berubah setelah satu ketikan yang dibatalkan sendiri.
+        /// </summary>
+        [Fact]
+        public async Task Isian_yang_dikembalikan_mematikan_simpan_lagi()
+        {
+            var (vm, _) = BuatSetelan(new DesaData
+            {
+                NamaDesa = "Tanjung Pura",
+                Kecamatan = "Kecamatan Fiktif",
+                Kabupaten = "Kabupaten Fiktif",
+                Alamat = "Jl. Raya Tanjung Pura No. 1",
+                KepalaDesa = "Suryana",
+                SekretarisDesa = "Aminah",
+                // JenisLembaga, JenisKabupaten, dan NipKepalaDesa sengaja null:
+                // bentuk data lama sebelum kolom-kolom itu ada.
+            });
+            await vm.DibukaAsync();
+            Assert.False(vm.HasChanges);
+
+            vm.NamaDesa = "Tanjung Pura Baru";
+            Assert.True(vm.HasChanges);
+
+            vm.NamaDesa = "Tanjung Pura";
+            Assert.False(vm.HasChanges,
+                "Isian sudah dikembalikan ke nilai tersimpan; data lama tanpa kolom baru " +
+                "tidak boleh membuat halaman terus tampak berubah.");
+        }
+
+        /// <summary>
+        /// Muat yang gagal tidak boleh dianggap sudah dimuat: kunjungan berikutnya harus
+        /// mencoba membaca data lagi, bukan menampilkan form kosong dengan Simpan terkunci.
+        /// </summary>
+        [Fact]
+        public async Task Muat_yang_gagal_dicoba_lagi_saat_halaman_dibuka_ulang()
+        {
+            var (vm, repo) = BuatSetelan(new DesaData { NamaDesa = "Tanjung Pura", Kabupaten = "Kabupaten Fiktif" });
+            repo.GagalSisa = 1;
+
+            await vm.DibukaAsync();
+            Assert.Equal("", vm.NamaDesa);
+
+            await vm.DibukaAsync();
+
+            Assert.Equal(2, repo.JumlahPembacaan);
+            Assert.Equal("Tanjung Pura", vm.NamaDesa);
+        }
+
+        /// <summary>
+        /// Halaman ini mengirim seluruh perubahan keadaan terikat ke "utas halaman"
+        /// yang ditangkap saat konstruksi. Di luar aplikasi WPF, sebuah utas bisa saja
+        /// SUDAH punya dispatcher yang tidak pernah dipompa: WPF Imaging membuatnya
+        /// begitu saja (BitmapSource adalah DispatcherObject → Dispatcher.CurrentDispatcher),
+        /// mis. saat render pratinjau kop berjalan di utas kolam yang dipakai ulang
+        /// xunit. Meneruskan kerja ke dispatcher mati itu membuat DibukaAsync menggantung
+        /// selamanya — uji menggantung lalu test host dihentikan paksa.
+        /// </summary>
+        [Fact]
+        public async Task Halaman_tidak_mengirim_kerja_ke_dispatcher_yang_tidak_dipompa()
+        {
+            // Tiru keadaan utas yang pernah membuat BitmapSource: dispatcher dibuat
+            // WPF di utas ini, lalu tidak pernah dipompa siapa pun.
+            var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
+                1, 1, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, new byte[4], 4);
+            bitmap.Freeze();
+            Assert.NotNull(System.Windows.Threading.Dispatcher.FromThread(Thread.CurrentThread));
+
+            var (vm, _) = BuatSetelan(new DesaData
+            {
+                NamaDesa = "Tanjung Pura",
+                Kecamatan = "Kecamatan Fiktif",
+                Kabupaten = "Kabupaten Fiktif",
+            });
+
+            var muat = vm.DibukaAsync();
+            var selesai = await Task.WhenAny(muat, Task.Delay(5000));
+
+            Assert.Same(muat, selesai);
+        }
+
+        /// <summary>
         /// Data desa lama berjenis kelurahan: pada mode pilih tidak ada pilihan
         /// Desa/Kelurahan di layar (wilayah yang dikenali sudah menetapkannya), jadi
         /// jenis lembaga HARUS ikut pilihan wilayah. Tanpa itu kop selamanya tercetak
@@ -296,7 +486,7 @@ namespace SuDesApp.Tests.UI
         }
 
         private static (SetelanViewModel vm, DesaRepoPalsu repo) BuatSetelan(
-            DesaData? desa = null, WilayahDataStore? wilayah = null)
+            DesaData? desa = null, WilayahDataStore? wilayah = null, PesanPalsu? pesan = null)
         {
             desa ??= new DesaData
             {
@@ -328,7 +518,7 @@ namespace SuDesApp.Tests.UI
 
             var vm = new SetelanViewModel(
                 pengaturan,
-                new PesanPalsu(),
+                pesan ?? new PesanPalsu(),
                 NullLogger<SetelanViewModel>.Instance,
                 provider.GetRequiredService<NavigationService>(),
                 wilayah);
@@ -340,11 +530,23 @@ namespace SuDesApp.Tests.UI
         {
             string tmp = Path.Combine(Path.GetTempPath(), "sudes-setelan-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tmp);
+            string conn = "Data Source=" + Path.Combine(tmp, "desa.db").Replace('\\', '/');
+
+            // Simpan menulis langsung ke SQLite (repo di sini hanya tiruan), dan SELECT
+            // pertamanya membaca tabel InfoDesa — jadi skemanya harus dibuat lebih dulu.
+            using (var db = new SqliteConnection(conn))
+            {
+                db.Open();
+                using var buat = db.CreateCommand();
+                buat.CommandText = "CREATE TABLE IF NOT EXISTS InfoDesa (NamaDesa TEXT, Kecamatan TEXT, Kabupaten TEXT, JenisKabupaten TEXT, KodeKabupaten TEXT, Alamat TEXT, Kodepos TEXT, KepalaDesa TEXT, SekretarisDesa TEXT, Email TEXT, NamaCamat TEXT, NipCamat TEXT, GolCamat TEXT, JenisLembaga TEXT, NipKepalaDesa TEXT)";
+                buat.ExecuteNonQuery();
+            }
+
             string cfg = Path.Combine(tmp, "appsettings.json");
             File.WriteAllText(cfg, $$"""
             {
               "AppConfig": {
-                "databaseConnectionString": "Data Source={{Path.Combine(tmp, "desa.db").Replace('\\', '/')}}",
+                "databaseConnectionString": "{{conn}}",
                 "templateFolder": "{{Path.Combine(tmp, "Templates").Replace('\\', '/')}}",
                 "tempPdfFolder": "{{Path.Combine(tmp, "TempPDF").Replace('\\', '/')}}",
                 "pdfOutputPath": "{{Path.Combine(tmp, "Output").Replace('\\', '/')}}"
@@ -376,6 +578,9 @@ namespace SuDesApp.Tests.UI
             /// <summary>Berapa kali data desa dibaca dari "database".</summary>
             public int JumlahPembacaan { get; private set; }
 
+            /// <summary>Berapa pembacaan lagi yang gagal (database terkunci) sebelum berhasil.</summary>
+            public int GagalSisa { get; set; }
+
             /// <summary>Nilai yang seharusnya tampil pada isian setelah halaman dimuat.</summary>
             public DesaData DesaTersimpan => _desa;
 
@@ -384,6 +589,12 @@ namespace SuDesApp.Tests.UI
             public Task<DesaData> GetInfoDesaAsync(CancellationToken cancellationToken = default)
             {
                 JumlahPembacaan++;
+                if (GagalSisa > 0)
+                {
+                    GagalSisa--;
+                    return Task.FromException<DesaData>(new IOException("database terkunci"));
+                }
+
                 return Task.FromResult(Clone(_desa));
             }
 
@@ -422,10 +633,24 @@ namespace SuDesApp.Tests.UI
 
         private sealed class PesanPalsu : IMessageService
         {
+            /// <summary>Pesan peringatan validasi yang diterima halaman.</summary>
+            public List<string> Peringatan { get; } = new();
+
+            /// <summary>Pesan galat yang diterima halaman (mis. Simpan yang gagal).</summary>
+            public List<string> Galat { get; } = new();
+
             public Task ShowMessageAsync(string message, string title, AppMessageButton buttons, AppMessageIcon icon) =>
                 Task.CompletedTask;
-            public Task ShowErrorAsync(string message) => Task.CompletedTask;
-            public Task ShowWarningAsync(string message) => Task.CompletedTask;
+            public Task ShowErrorAsync(string message)
+            {
+                Galat.Add(message);
+                return Task.CompletedTask;
+            }
+            public Task ShowWarningAsync(string message)
+            {
+                Peringatan.Add(message);
+                return Task.CompletedTask;
+            }
             public Task ShowInfoAsync(string message) => Task.CompletedTask;
             public Task<bool> ShowConfirmationAsync(string title, string message) => Task.FromResult(true);
         }

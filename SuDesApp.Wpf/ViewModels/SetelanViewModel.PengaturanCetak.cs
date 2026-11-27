@@ -56,7 +56,7 @@ namespace SuDesApp.Wpf.ViewModels
 
         public bool AdaLogo => !string.IsNullOrWhiteSpace(_jalurLogo);
 
-        /// <summary>Keterangan asal logo: bawaan aplikasi atau pilihan pengguna.</summary>
+        /// <summary>Keterangan asal logo: bawaan aplikasi, pilihan pengguna, atau lambang kabupaten.</summary>
         public string KeteranganLogo
         {
             get
@@ -66,11 +66,68 @@ namespace SuDesApp.Wpf.ViewModels
                     return "Belum ada gambar logo — kop surat akan dicetak tanpa logo.";
                 }
 
-                return !string.IsNullOrWhiteSpace(PengaturanCetak.GetJalurLogo())
-                    ? $"Logo pilihan Anda: {System.IO.Path.GetFileName(_jalurLogo)}"
-                    : "Logo bawaan aplikasi.";
+                return KlasifikasiLogo(_jalurLogo) switch
+                {
+                    AsalLogoTampil.Unggahan => $"Logo pilihan Anda: {System.IO.Path.GetFileName(_jalurLogo)}",
+                    AsalLogoTampil.LambangKabupaten =>
+                        $"Lambang kabupaten/kota yang dipakai kop: {System.IO.Path.GetFileName(_jalurLogo)}",
+                    _ => "Logo bawaan aplikasi.",
+                };
             }
         }
+
+        /// <summary>Asal berkas logo yang benar-benar dipakai kop — lihat <see cref="AsalLogo"/>.</summary>
+        internal enum AsalLogoTampil
+        {
+            /// <summary>Tidak ada gambar sama sekali (kop dicetak tanpa logo).</summary>
+            TanpaGambar,
+
+            /// <summary>Logo bawaan aplikasi.</summary>
+            Bawaan,
+
+            /// <summary>Logo yang diunggah pengguna sendiri.</summary>
+            Unggahan,
+
+            /// <summary>Lambang kabupaten/kota terpilih dari folder LogosKabupaten.</summary>
+            LambangKabupaten,
+        }
+
+        /// <summary>
+        /// Kelaskan berkas logo yang BENAR-BENAR dipakai kop dari jalur efektifnya,
+        /// bukan dari kunci preferensi. Dulu keterangannya hanya membedakan "logo Anda"
+        /// dan "logo bawaan", sehingga lambang kabupaten yang sedang tampil dilaporkan
+        /// sebagai logo bawaan — dan logo Anda tetap disebut saat justru lambang
+        /// kabupaten yang menutupinya di kop.
+        /// </summary>
+        internal static AsalLogoTampil KlasifikasiLogo(string? jalurEfektif)
+        {
+            if (string.IsNullOrWhiteSpace(jalurEfektif))
+            {
+                return AsalLogoTampil.TanpaGambar;
+            }
+
+            if (SamaBerkas(jalurEfektif, PengaturanCetak.GetJalurLogo()))
+            {
+                return AsalLogoTampil.Unggahan;
+            }
+
+            return SamaBerkas(jalurEfektif, PengaturanCetak.JalurLogoBawaan())
+                ? AsalLogoTampil.Bawaan
+                : AsalLogoTampil.LambangKabupaten;
+        }
+
+        private static bool SamaBerkas(string? a, string? b) =>
+            !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) &&
+            string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Keterangan asal logo untuk pratinjau dan keterangan ukuran kertas.</summary>
+        internal static string AsalLogo(string? jalurEfektif) => KlasifikasiLogo(jalurEfektif) switch
+        {
+            AsalLogoTampil.Unggahan => $"logo Anda ({System.IO.Path.GetFileName(jalurEfektif)})",
+            AsalLogoTampil.Bawaan => "logo bawaan aplikasi",
+            AsalLogoTampil.LambangKabupaten => $"lambang kabupaten/kota ({System.IO.Path.GetFileName(jalurEfektif)})",
+            _ => "tanpa gambar logo",
+        };
 
 
     }

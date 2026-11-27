@@ -80,13 +80,21 @@ namespace SuDesApp.Wpf.ViewModels
 
         /// <summary>
         /// Dispatcher utas halaman — utas yang MEMILIKI isian dan koleksi yang
-        /// diikat XAML. Diambil saat konstruksi supaya tiap perubahan keadaan
-        /// terikat dijalankan di utas yang sama, tidak bergantung pada
-        /// SynchronizationContext yang kebetulan sedang terpasang (kelanjutan
-        /// <c>await</c> tanpa konteks berjalan di utas kolam, dan WPF menolak
-        /// perubahan koleksi terikat dari utas lain).
+        /// diikat XAML, yaitu utas UI aplikasi WPF (milik Application.Current).
+        /// Tiap perubahan keadaan terikat dijalankan di utas yang sama, tidak
+        /// bergantung pada SynchronizationContext yang kebetulan sedang terpasang
+        /// (kelanjutan <c>await</c> tanpa konteks berjalan di utas kolam, dan WPF
+        /// menolak perubahan koleksi terikat dari utas lain).
+        ///
+        /// Sumbernya Application.Current, BUKAN Dispatcher.FromThread: WPF Imaging
+        /// membuat Dispatcher begitu saja di utas mana pun yang membuat BitmapSource
+        /// (render pratinjau kop berjalan di utas kolam), dan dispatcher yang tidak
+        /// pernah dipompa siapa pun itu pernah ditangkap di sini — seluruh keadaan
+        /// halaman dikirim ke sana lalu menggantung selamanya. Di luar aplikasi WPF
+        /// (uji) tidak ada dispatcher yang dipompa, jadi keadaan diubah langsung di
+        /// utas pemanggil.
         /// </summary>
-        private readonly Dispatcher? _dispatcherHalaman = Dispatcher.FromThread(Thread.CurrentThread);
+        private readonly Dispatcher? _dispatcherHalaman = System.Windows.Application.Current?.Dispatcher;
 
         private string _namaDesa = string.Empty;
         private string _kecamatan = string.Empty;
@@ -178,8 +186,12 @@ namespace SuDesApp.Wpf.ViewModels
                 return;
             }
 
-            _sudahDimuatPermintaan = true;
             await LoadAsync();
+
+            // Baru dianggap sudah dimuat bila data desa benar-benar terpasang. Muat yang
+            // gagal (mis. database terkunci) dicoba lagi saat halaman dibuka berikutnya;
+            // dulu flag di-set sebelum muat, sehingga Simpan terkunci sampai aplikasi dibuka ulang.
+            _sudahDimuatPermintaan = _dataTerpasang;
         }
 
 

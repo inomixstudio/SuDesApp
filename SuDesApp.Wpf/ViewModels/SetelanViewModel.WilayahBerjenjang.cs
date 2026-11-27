@@ -277,6 +277,16 @@ namespace SuDesApp.Wpf.ViewModels
                     // Kode Kemendagri kabupaten: sumber aturan penomoran per daerah.
                     bool kodeBaru = KodeDaerahBerubah();
 
+                    // Perubahan yang dibawa pencocokan wilayah tetap perubahan nyata
+                    // yang perlu disimpan. SinkronkanJenis* sudah menghitung ulang
+                    // sendiri saat jenis berubah; kode daerah yang sendirian BARU tidak
+                    // — dulu keterangannya menyuruh menekan Simpan tetapi tombolnya
+                    // mati karena tidak ada yang memicu perhitungan ulang HasChanges.
+                    if (kodeBaru)
+                    {
+                        OnFieldChanged();
+                    }
+
                     CatatanPilihanWilayah = jenisBaru || lembagaBaru || kodeBaru
                         ? "Wilayah desa yang tersimpan dikenali dari data wilayah bawaan — pilihan dan jenis " +
                           "wilayah/lembaga sudah disiapkan. Tekan Simpan agar jenis wilayah, kode daerah, " +
@@ -538,7 +548,7 @@ namespace SuDesApp.Wpf.ViewModels
             Kecamatan = Kecamatan?.Trim(),
             Kabupaten = Kabupaten?.Trim(),
             JenisKabupaten = _jenisKabupaten,
-            KodeKabupaten = _pemilih.KabupatenTerpilih?.Kode,
+            KodeKabupaten = KodeKabupatenUntukForm(),
             JenisLembaga = LembagaKelurahan ? _konstLembagaKelurahan : _konstLembagaDesa,
             Alamat = Alamat?.Trim(),
             Kodepos = Kodepos?.Trim(),

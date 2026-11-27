@@ -101,7 +101,6 @@ namespace SuDesApp.Utilities
         /// </summary>
         public static SumberLogo GetSumberLogo()
         {
-            string nilai = AppPreferenceStore.GetString(KeyJalurLogo, string.Empty) ?? string.Empty;
             // Kunci terpisah untuk sumber; nilai lama tanpa kunci tetap Bawaan.
             string sumber = AppPreferenceStore.GetString("sumberLogoSurat", string.Empty) ?? string.Empty;
             return sumber switch

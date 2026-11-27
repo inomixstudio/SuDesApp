@@ -156,13 +156,17 @@ namespace SuDesApp.ControlSurat
                 await PastikanKolomJenisKabupatenAsync(connection);
                 await PastikanKolomJenisLembagaAsync(connection);
                 await PastikanKolomNipKepalaDesaAsync(connection);
+                // Kode Kemendagri kabupaten/kota: dipakai aturan penomoran per daerah dan
+                // pencarian lambang. Tanpa ikut ditulis di sini, kode itu tidak pernah
+                // tersimpan dari halaman Pengaturan Surat dan hilang saat aplikasi dibuka ulang.
+                await PastikanKolomInfoDesaAsync(connection, "KodeKabupaten");
 
                 using var command = connection.CreateCommand();
 
                 if (count == 0)
                 {
-                    command.CommandText = @"INSERT INTO InfoDesa (NamaDesa, Kecamatan, Kabupaten, JenisKabupaten, Alamat, Kodepos, KepalaDesa, SekretarisDesa, Email, NamaCamat, NipCamat, GolCamat, JenisLembaga, NipKepalaDesa)
-                                    VALUES (@namaDesa, @kecamatan, @kabupaten, @jenisKabupaten, @alamat, @kodepos, @kepalaDesa, @sekretarisDesa, @email, @namaCamat, @nipCamat, @golCamat, @jenisLembaga, @nipKepalaDesa)";
+                    command.CommandText = @"INSERT INTO InfoDesa (NamaDesa, Kecamatan, Kabupaten, JenisKabupaten, Alamat, Kodepos, KepalaDesa, SekretarisDesa, Email, NamaCamat, NipCamat, GolCamat, JenisLembaga, NipKepalaDesa, KodeKabupaten)
+                                    VALUES (@namaDesa, @kecamatan, @kabupaten, @jenisKabupaten, @alamat, @kodepos, @kepalaDesa, @sekretarisDesa, @email, @namaCamat, @nipCamat, @golCamat, @jenisLembaga, @nipKepalaDesa, @kodeKabupaten)";
                     _logger.LogInformation("Executing INSERT for InfoDesa.");
                 }
                 else
@@ -181,7 +185,8 @@ namespace SuDesApp.ControlSurat
                                         NipCamat = @nipCamat,
                                         GolCamat = @golCamat,
                                         JenisLembaga = @jenisLembaga,
-                                        NipKepalaDesa = @nipKepalaDesa";
+                                        NipKepalaDesa = @nipKepalaDesa,
+                                        KodeKabupaten = @kodeKabupaten";
                     _logger.LogInformation("Executing UPDATE for InfoDesa.");
                 }
 
@@ -203,6 +208,8 @@ namespace SuDesApp.ControlSurat
                 // data desa lama tanpa keduanya tetap dipakai sebagai Desa.
                 AddParameterWithNullCheck(command, "@jenisLembaga", desaData.JenisLembaga);
                 AddParameterWithNullCheck(command, "@nipKepalaDesa", desaData.NipKepalaDesa);
+                // Kosong (null) bila kabupaten diisi manual tanpa kode yang dikenal.
+                AddParameterWithNullCheck(command, "@kodeKabupaten", desaData.KodeKabupaten);
 
                 await command.ExecuteNonQueryAsync();
                 _logger.LogInformation("Pengaturan desa berhasil disimpan.");

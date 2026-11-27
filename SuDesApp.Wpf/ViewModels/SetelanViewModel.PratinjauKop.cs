@@ -156,12 +156,9 @@ namespace SuDesApp.Wpf.ViewModels
             string? logo = PengaturanCetak.JalurLogoEfektif();
             PerbaruiKopCetak(desa, logo);
 
-            string asalLogo = logo == null
-                ? "tanpa gambar logo"
-                : string.IsNullOrWhiteSpace(PengaturanCetak.GetJalurLogo())
-                    ? "logo bawaan aplikasi"
-                    : $"logo Anda ({System.IO.Path.GetFileName(logo)})";
-            PratinjauInfoKertas = $"Kertas {PengaturanCetak.LabelUkuranKertas(_ukuranKertas)} · {asalLogo}";
+            // Asal logo diambil dari berkas yang benar-benar tampil (bisa lambang
+            // kabupaten, logo Anda, atau logo bawaan) — lihat KlasifikasiLogo.
+            PratinjauInfoKertas = $"Kertas {PengaturanCetak.LabelUkuranKertas(_ukuranKertas)} · {AsalLogo(logo)}";
 
             PratinjauInfoCamat = kop.Camat == null
                 ? "Pejabat Kecamatan kosong — blok camat tidak dicetak."

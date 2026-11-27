@@ -143,9 +143,10 @@ namespace SuDesApp.Wpf.ViewModels
         /// Logo desa yang diunggah selalu menang — lambang kabupaten bersifat
         /// alternatif, jadi pilihan otomatis tidak boleh menimpa keputusan eksplisit.
         ///
-        /// Saat halaman dibuka (pilihOtomatis=false saat load, lihat
-        /// SiapkanPilihanWilayahAsync), auto-select tidak terjadi lewat sini —
-        /// dilakukan terpisah di akhir pemuatan wilayah supaya konsisten.
+        /// Saat halaman dibuka, pemilihan otomatisnya memang dijalankan lewat sini
+        /// (akhir TerapkanHasilPencocokanWilayah, pilihOtomatis: true); kunjungan
+        /// berikutnya memakai pilihOtomatis: false (lihat DibukaAsync) supaya pilihan
+        /// yang sudah diubah pengguna tidak direbut kembali.
         /// </summary>
         private static bool BolehPilihOtomatisLambang()
         {
@@ -221,9 +222,11 @@ namespace SuDesApp.Wpf.ViewModels
                 return;
             }
 
-            JalurLogo = tersimpan;
+            // Logo yang baru diunggah langsung menjadi sumber yang aktif. Tanpa ini,
+            // lambang kabupaten yang sedang dipilih tetap menutupinya di kop sehingga
+            // pesan "langsung dipakai" tidak benar.
+            TerapkanSumberLogo(PengaturanCetak.SumberLogo.Unggahan);
             PerbaruiLencanaBagian(DesaContoh.FieldContoh(DariForm()));
-            PerbaruiPratinjau();
             _logger.LogInformation("Logo kop surat diganti: {Jalur}", tersimpan);
             await _messageService.ShowInfoAsync("Logo kop surat berhasil diganti dan langsung dipakai pada surat berikutnya.");
         }
@@ -232,11 +235,11 @@ namespace SuDesApp.Wpf.ViewModels
         private async Task PakaiLogoBawaanAsync()
         {
             PengaturanCetak.HapusLogoPengguna();
-            JalurLogo = PengaturanCetak.JalurLogoEfektif() ?? string.Empty;
+            // Sumber juga dikembalikan ke Bawaan. Selama sumbernya masih lambang
+            // kabupaten, jalur efektif tetap lambang itu — tombol ini jadi tidak
+            // mengubah apa pun dan pratinjau tetap menampilkan lambang.
+            TerapkanSumberLogo(PengaturanCetak.SumberLogo.Bawaan);
             PerbaruiLencanaBagian(DesaContoh.FieldContoh(DariForm()));
-
-            // Pratinjau langsung memakai logo bawaan lagi.
-            PerbaruiPratinjau();
             await _messageService.ShowInfoAsync("Logo kop surat dikembalikan ke logo bawaan aplikasi.");
         }
 

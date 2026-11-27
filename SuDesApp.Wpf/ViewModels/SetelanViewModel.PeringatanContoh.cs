@@ -103,7 +103,12 @@ namespace SuDesApp.Wpf.ViewModels
             string kertas = _ukuranKertas == UkuranKertasSurat.F4 ? "Kertas F4 / Folio" : "Kertas A4";
             string logo = !AdaLogo
                 ? "tanpa logo"
-                : string.IsNullOrWhiteSpace(PengaturanCetak.GetJalurLogo()) ? "logo bawaan" : "logo Anda";
+                : KlasifikasiLogo(JalurLogo) switch
+                {
+                    AsalLogoTampil.Unggahan => "logo Anda",
+                    AsalLogoTampil.LambangKabupaten => "lambang kabupaten",
+                    _ => "logo bawaan",
+                };
             Bagian[3].Lencana = $"{kertas} · {logo}";
             Bagian[3].LencanaPeringatan = false;
         }
@@ -138,6 +143,10 @@ namespace SuDesApp.Wpf.ViewModels
             PerbaruiPeringatanContoh();
         }
 
+        /// <summary>NIP pejabat yang akan tersimpan. Desa tidak menyimpan NIP (kolomnya disembunyikan).</summary>
+        private string NipKepalaDesaTersimpan()
+            => LembagaKelurahan ? (_nipKepalaDesa ?? string.Empty).Trim() : string.Empty;
+
         /// <summary>
         /// Benar bila kabupaten terpilih membawa kode Kemendagri yang belum tersimpan
         /// pada data desa. Kode inilah yang memilih aturan penomoran per daerah, jadi
@@ -146,7 +155,7 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private bool KodeDaerahBerubah()
         {
-            string? kode = _pemilih.KabupatenTerpilih?.Kode?.Trim();
+            string? kode = KodeKabupatenUntukForm()?.Trim();
             if (string.IsNullOrEmpty(kode))
             {
                 return false;
@@ -155,24 +164,60 @@ namespace SuDesApp.Wpf.ViewModels
             return !string.Equals(kode, _snapshot.KodeKabupaten?.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// Kode kabupaten/kota yang ikut disimpan. Bila kabupaten dipilih dari daftar, kodenya
+        /// diambil dari pilihan itu. Bila diketik manual, kode tersimpan hanya dipertahankan
+        /// selama namanya tidak berubah; nama yang berbeda tidak boleh mewarisi kode lama.
+        /// </summary>
+        private string? KodeKabupatenUntukForm()
+        {
+            string nama = (Kabupaten ?? string.Empty).Trim();
+            var terpilih = _pemilih.KabupatenTerpilih;
+            if (terpilih != null && string.Equals(terpilih.Nama, nama, StringComparison.OrdinalIgnoreCase))
+            {
+                return terpilih.Kode;
+            }
+
+            return string.Equals(_snapshot.Kabupaten?.Trim(), nama, StringComparison.OrdinalIgnoreCase)
+                ? _snapshot.KodeKabupaten
+                : null;
+        }
+
+        /// <summary>Jenis lembaga yang tersimpan. Data lama tanpa nilai dibaca sebagai Desa.</summary>
+        private string JenisLembagaTersimpan() =>
+            string.Equals(_snapshot.JenisLembaga, _konstLembagaKelurahan, StringComparison.Ordinal)
+                ? _konstLembagaKelurahan
+                : _konstLembagaDesa;
+
         /// <summary>Padanan HasDataChanged WinForms: bandingkan (trim + ignore case) terhadap snapshot.</summary>
         private bool HasDataChanged()
         {
-            return !string.Equals(_namaDesa?.Trim(), _snapshot.NamaDesa, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_kecamatan?.Trim(), _snapshot.Kecamatan, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_kabupaten?.Trim(), _snapshot.Kabupaten, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_jenisKabupaten, _snapshot.JenisKabupaten, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_alamat?.Trim(), _snapshot.Alamat, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_kodepos?.Trim(), _snapshot.Kodepos, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_email?.Trim(), _snapshot.Email, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_kepalaDesa?.Trim(), _snapshot.KepalaDesa, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_sekdes?.Trim(), _snapshot.SekretarisDesa, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_namaCamat?.Trim(), _snapshot.NamaCamat, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_nipCamat?.Trim(), _snapshot.NipCamat, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_golCamat?.Trim(), _snapshot.GolCamat, StringComparison.OrdinalIgnoreCase) ||
-                   // Jenis lembaga dan NIP pejabat ikut mengikatan tombol Simpan.
-                   !string.Equals(_jenisLembaga, _snapshot.JenisLembaga, StringComparison.OrdinalIgnoreCase) ||
-                   !string.Equals(_nipKepalaDesa?.Trim(), _snapshot.NipKepalaDesa, StringComparison.OrdinalIgnoreCase) ||
+            // Dua sisi dibandingkan dalam bentuk ternormalisasi: null = teks kosong
+            // dan keduanya di-trim. Data lama yang belum punya kolom JenisLembaga/
+            // JenisKabupaten dibaca halaman ini sebagai "Desa"/kosong — SETARA dengan
+            // yang tampil di isian, bukan berbeda. Tanpa ini isian yang sudah
+            // dikembalikan ke nilai tersimpan tetap dihitung berubah (Simpan tidak
+            // pernah mati lagi setelah satu ketikan yang dibatalkan sendiri), dan
+            // spasi yang tersimpan di database membuat halaman tidak pernah bersih.
+            static string T(string? nilai) => (nilai ?? string.Empty).Trim();
+
+            return !string.Equals(T(_namaDesa), T(_snapshot.NamaDesa), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_kecamatan), T(_snapshot.Kecamatan), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_kabupaten), T(_snapshot.Kabupaten), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_jenisKabupaten), T(_snapshot.JenisKabupaten), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_alamat), T(_snapshot.Alamat), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_kodepos), T(_snapshot.Kodepos), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_email), T(_snapshot.Email), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_kepalaDesa), T(_snapshot.KepalaDesa), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_sekdes), T(_snapshot.SekretarisDesa), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_namaCamat), T(_snapshot.NamaCamat), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_nipCamat), T(_snapshot.NipCamat), StringComparison.OrdinalIgnoreCase) ||
+                   !string.Equals(T(_golCamat), T(_snapshot.GolCamat), StringComparison.OrdinalIgnoreCase) ||
+                   // Jenis lembaga dibandingkan terhadap bentuk kanoniknya (data lama
+                   // tanpa nilai setara "Desa"); NIP pejabat terhadap yang benar-benar
+                   // akan disimpan (Desa membuang NIP, jadi kosong).
+                   !string.Equals(_jenisLembaga, JenisLembagaTersimpan(), StringComparison.Ordinal) ||
+                   !string.Equals(NipKepalaDesaTersimpan(), T(_snapshot.NipKepalaDesa), StringComparison.Ordinal) ||
                    // Kode daerah (sumber aturan penomoran per kabupaten) juga perubahan nyata.
                    KodeDaerahBerubah();
         }
@@ -256,6 +301,7 @@ namespace SuDesApp.Wpf.ViewModels
             _nipCamat = _snapshot.NipCamat ?? string.Empty;
             _golCamat = _snapshot.GolCamat ?? string.Empty;
             _nipKepalaDesa = _snapshot.NipKepalaDesa ?? string.Empty;
+            _jenisLembaga = JenisLembagaTersimpan();
 
             OnPropertyChanged(nameof(NamaDesa));
             OnPropertyChanged(nameof(Kecamatan));
@@ -305,6 +351,7 @@ namespace SuDesApp.Wpf.ViewModels
                 _nipCamat = _snapshot.NipCamat ?? string.Empty;
                 _golCamat = _snapshot.GolCamat ?? string.Empty;
                 _nipKepalaDesa = _snapshot.NipKepalaDesa ?? string.Empty;
+                _jenisLembaga = JenisLembagaTersimpan();
 
                 OnPropertyChanged(nameof(NamaDesa));
                 OnPropertyChanged(nameof(Kecamatan));
@@ -419,9 +466,9 @@ namespace SuDesApp.Wpf.ViewModels
                 errorMessages.Add("NIP Camat minimal 9 digit");
             }
 
-            // NIP pejabat desa/kelurahan: wajib cukup panjang HANYA bila diisi, dan
-            // bermanfaat saat lembaganya kelurahan (Lurah, ASN) — NIP yang tercetak.
-            if (!string.IsNullOrWhiteSpace(NipKepalaDesa) && NipKepalaDesa.Trim().Length < 9)
+            // NIP pejabat hanya diperiksa untuk Kelurahan (Lurah, ASN) — NIP yang tercetak.
+            // Untuk Desa, DariForm membuang NIP, jadi isiannya tidak boleh menghalangi Simpan.
+            if (LembagaKelurahan && !string.IsNullOrWhiteSpace(NipKepalaDesa) && NipKepalaDesa.Trim().Length < 9)
             {
                 errorMessages.Add("NIP pejabat minimal 9 digit");
             }
