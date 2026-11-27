@@ -45,7 +45,7 @@
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                <Setter Property="Effect" Value="{StaticResource BayanganLembut}"/>
+                <Setter Property="Effect" Value="{StaticResource BayanganKartuInteraktif}"/>
             </Trigger>
         </Style.Triggers>
     </Style>

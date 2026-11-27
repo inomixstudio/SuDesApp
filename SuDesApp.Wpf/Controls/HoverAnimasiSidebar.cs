@@ -178,6 +178,22 @@ namespace SuDesApp.Wpf.Controls
         /// </summary>
         private static void Animasi(DependencyObject target, DependencyProperty properti, double ke, TimeSpan durasi)
         {
+            if (!SystemParameters.ClientAreaAnimation)
+            {
+                switch (target)
+                {
+                    case UIElement ui:
+                        ui.BeginAnimation(properti, null);
+                        ui.SetValue(properti, ke);
+                        break;
+                    case Animatable animatable:
+                        animatable.BeginAnimation(properti, null);
+                        animatable.SetValue(properti, ke);
+                        break;
+                }
+                return;
+            }
+
             var animasi = new DoubleAnimation
             {
                 To = ke,

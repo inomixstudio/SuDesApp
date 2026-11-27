@@ -28,11 +28,12 @@
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="ctrl:KartuHalus.Aktif" Value="True"/>
         <Setter Property="ctrl:KartuHalus.JarakAngkat" Value="2"/>
+        <Setter Property="Effect" Value="{StaticResource BayanganLembut}"/>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                 <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
-                <Setter Property="Effect" Value="{StaticResource BayanganLembut}"/>
+                <Setter Property="Effect" Value="{StaticResource BayanganKartuInteraktif}"/>
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -44,7 +45,7 @@
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                 <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
-                <Setter Property="Effect" Value="{StaticResource BayanganLembut}"/>
+                <Setter Property="Effect" Value="{StaticResource BayanganKartuInteraktif}"/>
             </Trigger>
         </Style.Triggers>
     </Style>

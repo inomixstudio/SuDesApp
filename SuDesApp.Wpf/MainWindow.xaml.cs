@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -403,6 +404,18 @@ namespace SuDesApp.Wpf
 
         private SidebarMode _modeSidebar = SidebarMode.Terbuka;
         private List<NavItem> _grupTerbukaSebelumCiut = new();
+        private int _generasiTransisiSidebar;
+
+        // Generasi mencegah callback Completed animasi lama mengubah nilai dasar
+        // setelah pengguna sudah membalik arah gerakan.
+        private static readonly ConditionalWeakTable<DependencyObject, Dictionary<DependencyProperty, int>>
+            GenerasiAnimasi = new();
+        private readonly ConditionalWeakTable<Expander, GenerasiAccordion> _generasiAccordion = new();
+
+        private sealed class GenerasiAccordion
+        {
+            public int Nilai;
+        }
 
         /// <summary>Klik tombol tampilan: ke mode berikutnya (penuh ↔ ikon saja).</summary>
         private void SidebarToggle_Click(object sender, RoutedEventArgs e)
@@ -420,6 +433,7 @@ namespace SuDesApp.Wpf
         /// </param>
         private void TerapkanModeSidebar(SidebarMode mode, bool animasi, bool simpan = false)
         {
+            int generasiTransisi = ++_generasiTransisiSidebar;
             bool berubah = mode != _modeSidebar;
             _modeSidebar = mode;
 
@@ -453,19 +467,26 @@ namespace SuDesApp.Wpf
             // Panah tombol buka/tutup diputar halus (0° ↔ 180°) dengan durasi yang
             // sama seperti lebar sidebar, bukan diganti glyph seketika — dulu arahnya
             // berubah mendadak sehingga terasa melompat.
-            AnimasiSederhana(
-                SidebarToggleRotate, RotateTransform.AngleProperty,
-                ciut ? 180d : 0d, KecepatanAnimasiPrefs.Skala(DurasiTransisiSidebar));
-
-            // Nama aplikasi memudar mengikuti lebar sidebar, bukan hilang mendadak.
-            AnimasiSederhana(
-                HeaderBrandText, UIElement.OpacityProperty,
-                ciut ? 0d : 1d, KecepatanAnimasiPrefs.Skala(DurasiTransisiSidebar));
+            double sudutTujuan = ciut ? 180d : 0d;
+            double opacityTujuan = ciut ? 0d : 1d;
+            var durasiSidebar = KecepatanAnimasiPrefs.Skala(DurasiTransisiSidebar);
+            if (animasi && SystemParameters.ClientAreaAnimation)
+            {
+                AnimasiSederhana(SidebarToggleRotate, RotateTransform.AngleProperty, sudutTujuan, durasiSidebar);
+                AnimasiSederhana(HeaderBrandText, UIElement.OpacityProperty, opacityTujuan, durasiSidebar);
+            }
+            else
+            {
+                SidebarToggleRotate.BeginAnimation(RotateTransform.AngleProperty, null);
+                SidebarToggleRotate.Angle = sudutTujuan;
+                HeaderBrandText.BeginAnimation(UIElement.OpacityProperty, null);
+                HeaderBrandText.Opacity = opacityTujuan;
+            }
 
             var kolom = LayoutGrid.ColumnDefinitions[0];
             double ke = ciut ? LebarSidebarCiut : LebarSidebarTerbuka;
 
-            if (!animasi)
+            if (!animasi || !SystemParameters.ClientAreaAnimation)
             {
                 kolom.BeginAnimation(ColumnDefinition.WidthProperty, null);
                 kolom.Width = new GridLength(ke);
@@ -503,6 +524,10 @@ namespace SuDesApp.Wpf
 
             animasiLebar.Completed += (_, _) =>
             {
+                // Animasi lama tidak boleh mengunci tujuan lama atau memulihkan grup
+                // setelah pengguna membalik arah transisi sidebar.
+                if (generasiTransisi != _generasiTransisiSidebar) return;
+
                 // Lepas animasi lalu kunci lebar akhir sebagai nilai biasa, agar
                 // pengaturan lebar berikutnya (dan drag) tidak "ditahan" animasi.
                 kolom.BeginAnimation(ColumnDefinition.WidthProperty, null);
@@ -555,6 +580,15 @@ namespace SuDesApp.Wpf
             DependencyObject target, DependencyProperty properti, double ke, TimeSpan durasi,
             IEasingFunction? kurva = null)
         {
+            int generasi = Generasi(target, properti);
+            if (!SystemParameters.ClientAreaAnimation || durasi <= TimeSpan.Zero)
+            {
+                if (target is UIElement uiTanpaAnimasi) uiTanpaAnimasi.BeginAnimation(properti, null);
+                else if (target is Animatable animatableTanpaAnimasi) animatableTanpaAnimasi.BeginAnimation(properti, null);
+                target.SetValue(properti, ke);
+                return;
+            }
+
             var animasi = new DoubleAnimation
             {
                 To = ke,
@@ -565,6 +599,8 @@ namespace SuDesApp.Wpf
 
             animasi.Completed += (_, _) =>
             {
+                if (!GenerasiSama(target, properti, generasi)) return;
+
                 if (target is UIElement ui)
                 {
                     ui.BeginAnimation(properti, null);
@@ -626,6 +662,28 @@ namespace SuDesApp.Wpf
 
         // ===== Animasi accordion: tinggi konten tumbuh/menyusut, tidak melompat =====
 
+        private static int Generasi(DependencyObject target, DependencyProperty properti)
+        {
+            var daftar = GenerasiAnimasi.GetOrCreateValue(target);
+            daftar.TryGetValue(properti, out int lama);
+            daftar[properti] = lama + 1;
+            return lama + 1;
+        }
+
+        private static bool GenerasiSama(DependencyObject target, DependencyProperty properti, int generasi)
+            => GenerasiAnimasi.TryGetValue(target, out var daftar)
+               && daftar.TryGetValue(properti, out int kini)
+               && kini == generasi;
+
+        private int Generasi(Expander expander)
+        {
+            var status = _generasiAccordion.GetValue(expander, static _ => new GenerasiAccordion());
+            return ++status.Nilai;
+        }
+
+        private bool GenerasiSama(Expander expander, int generasi)
+            => _generasiAccordion.TryGetValue(expander, out var status) && status.Nilai == generasi;
+
         private void Accordion_Expanded(object sender, RoutedEventArgs e)
             => AnimasikanAccordion(e.OriginalSource as Expander, terbuka: true);
 
@@ -639,12 +697,20 @@ namespace SuDesApp.Wpf
                 return;
             }
 
+            // Tandai permintaan terbaru SEBELUM ditunda. Klik buka/tutup cepat dapat
+            // menumpuk callback di dispatcher; hanya callback terakhir yang boleh
+            // mengubah MaxHeight/Visibility.
+            int generasi = Generasi(expander);
+
             // Tunggu satu putaran layout: tinggi alami konten hanya bisa diukur setelah
             // template grup selesai disusun.
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (!GenerasiSama(expander, generasi) || expander.IsExpanded != terbuka) return;
+
                 var konten = CariKontenAccordion(expander);
-                if (konten is null)
+                var host = CariHostAccordion(expander);
+                if (konten is null || host is null)
                 {
                     return;
                 }
@@ -657,73 +723,105 @@ namespace SuDesApp.Wpf
                 // Panah grup berputar serentak dengan tumbuh/menyusutnya isi.
                 AnimasikanChevron(expander, terbuka ? 90d : 0d, durasiIsi);
 
-                // Bersihkan animasi transisi sebelumnya (apa pun statusnya) agar mulai
-                // dari nilai aktual, bukan sisa keyframe lama.
+                // Ambil keadaan visual sebelum membuang animasi lama. Jika pengguna
+                // membalik arah di tengah gerakan, animasi baru harus mulai dari frame
+                // yang sedang tampak, bukan dari nilai dasar 0/1 yang sudah kedaluwarsa.
+                double tinggiSaatIni = konten.ActualHeight;
+                double opacitySaatIni = konten.Opacity;
+                var geser = SiapkanGeserBisaAnimasi(konten);
+                double geserSaatIni = geser?.Y ?? 0d;
+
                 konten.BeginAnimation(MaxHeightProperty, null);
                 konten.BeginAnimation(OpacityProperty, null);
-                var geser = SiapkanGeserBisaAnimasi(konten);
                 geser?.BeginAnimation(TranslateTransform.YProperty, null);
+                konten.Opacity = opacitySaatIni;
+                if (geser is not null) geser.Y = geserSaatIni;
+
+                if (!SystemParameters.ClientAreaAnimation || durasiIsi <= TimeSpan.Zero)
+                {
+                    konten.MaxHeight = double.PositiveInfinity;
+                    konten.Opacity = 1d;
+                    if (geser is not null) geser.Y = 0d;
+                    konten.Visibility = terbuka ? Visibility.Visible : Visibility.Collapsed;
+                    host.Visibility = terbuka ? Visibility.Visible : Visibility.Collapsed;
+                    return;
+                }
 
                 if (terbuka)
                 {
+                    host.Visibility = Visibility.Visible;
                     konten.Visibility = Visibility.Visible;
 
                     // Ukur tinggi alaminya, lalu tumbuhkan dari 0 ke tinggi itu.
                     konten.MaxHeight = double.PositiveInfinity;
                     konten.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                     double tinggi = konten.DesiredSize.Height;
-                    konten.MaxHeight = 0;
+                    konten.MaxHeight = tinggiSaatIni;
 
                     var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
 
-                    var animTinggi = new DoubleAnimation(0, tinggi, durasiIsi)
+                    var animTinggi = new DoubleAnimation(tinggiSaatIni, tinggi, durasiIsi)
                     {
                         EasingFunction = ease
                     };
-                    animTinggi.Completed += (_, _) => konten.MaxHeight = double.PositiveInfinity;
                     konten.BeginAnimation(MaxHeightProperty, animTinggi);
 
                     // Konten ikut fade + geser turun ke posisi — serentak dengan tumbuhnya.
-                    var animFade = new DoubleAnimation(0, 1, durasiFade)
+                    var animFade = new DoubleAnimation(opacitySaatIni, 1, durasiFade)
                     {
                         EasingFunction = ease
                     };
                     // Gesernya memakai pegas (sedikit lewat lalu mengendap). Tingginya tetap
                     // kurva lembut: MaxHeight yang memantul menggeser baris di bawahnya
                     // dua-tiga piksel, dan itu terbaca sebagai goyah, bukan sebagai keren.
-                    var animGeser = new DoubleAnimation(-8, 0, durasiIsi)
+                    var animGeser = new DoubleAnimation(geserSaatIni, 0, durasiIsi)
                     {
                         EasingFunction = new PegasEase { EasingMode = EasingMode.EaseOut }
+                    };
+                    animTinggi.Completed += (_, _) =>
+                    {
+                        if (!GenerasiSama(expander, generasi) || !expander.IsExpanded) return;
+                        konten.BeginAnimation(MaxHeightProperty, null);
+                        konten.BeginAnimation(OpacityProperty, null);
+                        geser?.BeginAnimation(TranslateTransform.YProperty, null);
+                        konten.MaxHeight = double.PositiveInfinity;
+                        konten.Opacity = 1d;
+                        if (geser is not null) geser.Y = 0d;
                     };
                     konten.BeginAnimation(OpacityProperty, animFade);
                     geser?.BeginAnimation(TranslateTransform.YProperty, animGeser);
                 }
                 else
                 {
-                    double tinggi = konten.ActualHeight;
+                    double tinggi = Math.Max(tinggiSaatIni, konten.ActualHeight);
                     // Durasi & kurva menutup disamakan dengan membuka — dulu 180/130 dtk
                     // dengan EaseIn sehingga menutup terasa jauh lebih cepat.
                     var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
 
+                    host.Visibility = Visibility.Visible;
                     var animTinggi = new DoubleAnimation(tinggi, 0, durasiIsi)
                     {
                         EasingFunction = ease
                     };
                     animTinggi.Completed += (_, _) =>
                     {
-                        if (!expander.IsExpanded)
-                        {
-                            konten.Visibility = Visibility.Collapsed;
-                            konten.MaxHeight = double.PositiveInfinity;
-                        }
+                        if (!GenerasiSama(expander, generasi) || expander.IsExpanded) return;
+                        konten.BeginAnimation(MaxHeightProperty, null);
+                        konten.BeginAnimation(OpacityProperty, null);
+                        geser?.BeginAnimation(TranslateTransform.YProperty, null);
+                        konten.Visibility = Visibility.Collapsed;
+                        host.Visibility = Visibility.Collapsed;
+                        konten.MaxHeight = double.PositiveInfinity;
+                        konten.Opacity = 1d;
+                        if (geser is not null) geser.Y = 0d;
                     };
                     konten.BeginAnimation(MaxHeightProperty, animTinggi);
 
-                    var animFade = new DoubleAnimation(1, 0, durasiFade)
+                    var animFade = new DoubleAnimation(opacitySaatIni, 0, durasiFade)
                     {
                         EasingFunction = ease
                     };
-                    var animGeser = new DoubleAnimation(0, -6, durasiIsi)
+                    var animGeser = new DoubleAnimation(geserSaatIni, -6, durasiIsi)
                     {
                         EasingFunction = ease
                     };
@@ -810,6 +908,21 @@ namespace SuDesApp.Wpf
             return baru;
         }
 
+        /// <summary>Tempat template menampilkan konten grup (nama: ExpandSite).</summary>
+        private static ContentPresenter? CariHostAccordion(DependencyObject root)
+        {
+            int jumlah = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < jumlah; i++)
+            {
+                var anak = VisualTreeHelper.GetChild(root, i);
+                if (anak is ContentPresenter presenter && presenter.Name == "ExpandSite")
+                    return presenter;
+                var temuan = CariHostAccordion(anak);
+                if (temuan is not null) return temuan;
+            }
+            return null;
+        }
+
         /// <summary>Panel anak sebuah grup accordion di sidebar (nama: AccordionContent).</summary>
         private static StackPanel? CariKontenAccordion(DependencyObject root)
         {
@@ -839,6 +952,8 @@ namespace SuDesApp.Wpf
             {
                 konten.Visibility = Visibility.Visible;
                 konten.MaxHeight = double.PositiveInfinity;
+                if (CariHostAccordion(expander) is ContentPresenter host)
+                    host.Visibility = Visibility.Visible;
             }
 
             int jumlah = VisualTreeHelper.GetChildrenCount(root);

@@ -162,12 +162,16 @@
                                         Margin="0,2,11,2" HorizontalAlignment="Left"
                                         VerticalAlignment="Stretch"/>
                                 <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
+                                <Border x:Name="FocusRing" Grid.ColumnSpan="2" Margin="1" CornerRadius="9"
+                                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"
+                                        IsHitTestVisible="False" Opacity="0"/>
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelBrush}"/>
+                                <Setter TargetName="Bd" Property="Effect" Value="{StaticResource BayanganKartuInteraktif}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
@@ -176,6 +180,7 @@
                             </Trigger>
                             <Trigger Property="IsKeyboardFocusWithin" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}"/>
+                                <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.55"/>

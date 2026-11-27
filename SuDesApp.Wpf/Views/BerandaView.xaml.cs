@@ -17,6 +17,8 @@ namespace SuDesApp.Wpf.Views
     /// </summary>
     public partial class BerandaView : UserControl
     {
+        private bool _muatHalamanDimulai;
+
         public BerandaView()
         {
             InitializeComponent();
@@ -25,8 +27,12 @@ namespace SuDesApp.Wpf.Views
 
         private async void BerandaView_Loaded(object sender, RoutedEventArgs e)
         {
-            if (DataContext is BerandaViewModel vm)
+            if (DataContext is BerandaViewModel vm && !_muatHalamanDimulai)
             {
+                // Set sebelum await: navigasi cepat dapat memicu Loaded lagi selagi
+                // pemuatan pertama belum selesai, sehingga tanpa penjaga ini dua
+                // pemuatan dan dua set timer angka bisa berjalan bersamaan.
+                _muatHalamanDimulai = true;
                 await vm.MuatAsync();
 
                 // Angka menghitung naik setelah data selesai dimuat — nilai

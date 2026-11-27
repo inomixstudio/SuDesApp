@@ -40,9 +40,23 @@ namespace SuDesApp.Wpf.Controls
             if (jarak <= 0d) return false;
 
             var titik = Mouse.GetPosition(elemen);
+            return TitikMasihDiZonaAngkat(titik, elemen.ActualWidth, elemen.ActualHeight, jarak);
+        }
+
+        /// <summary>
+        /// Batas hit-test untuk pita kosong yang ditinggalkan elemen saat terangkat.
+        /// Pita hanya berada di bawah elemen; membiarkan semua koordinat Y negatif
+        /// membuat MouseLeave dari sisi atas diabaikan dan elemen dapat tertinggal
+        /// dalam keadaan hover.
+        /// </summary>
+        internal static bool TitikMasihDiZonaAngkat(Point titik, double lebar, double tinggi, double jarak)
+        {
+            if (jarak <= 0d || lebar <= 0d || tinggi <= 0d) return false;
+
             return titik.X >= -1d
-                   && titik.X <= elemen.ActualWidth + 1d
-                   && titik.Y <= elemen.ActualHeight + jarak + 0.5d;
+                   && titik.X <= lebar + 1d
+                   && titik.Y >= -0.5d
+                   && titik.Y <= tinggi + jarak + 0.5d;
         }
     }
 }

@@ -206,6 +206,13 @@ mengurangi animasi (`SystemParameters.ClientAreaAnimation`). Yang dianimasikan
 hanya `Opacity` dan `RenderTransform` — tidak ada `Margin`/`Height`/`Width` —
 jadi tidak pernah memicu layout pass dan tidak menggeser tetangga.
 
+Tombol dan kartu interaktif juga memiliki cincin fokus keyboard beraksen agar
+navigasi Tab terlihat jelas. Hover kartu yang memang membuka sesuatu memakai
+`BayanganKartuInteraktif` yang sedikit lebih dalam; jangan pasang ke kartu panel,
+KPI, atau baris data yang tidak melakukan aksi. Bayangan tersebut tetap statis
+(tidak dianimasikan), sementara perubahan warna dan angkat kartu mengikuti
+aturan gerak di atas.
+
 Dua jebakan yang sudah dibayar mahal:
 
 1. **`RenderTransform` default WPF bukan `null`**, melainkan `MatrixTransform`
@@ -217,7 +224,16 @@ Dua jebakan yang sudah dibayar mahal:
 2. **Mengangkat kartu menyisakan pita kosong setinggi jarak angkat di tepi
    bawahnya.** Kursor yang berhenti di pita itu keluar-masuk terus dan kartunya
    bergetar. `MouseLeave` di dalam pita diabaikan
-   (`TransformAman.KursorMasihDiZonaAngkat`).
+   (`TransformAman.KursorMasihDiZonaAngkat`), tetapi hanya pada sisi bawah—keluar
+   dari sisi atas/kiri/kanan tetap harus mengembalikan elemen ke posisi normal.
+   Batas zona dijaga `AnimasiKartuTombolTests.ZonaAngkat_hanya_memperluas_batas_bawah_tidak_mengunci_hover_di_atas`.
+
+Animasi sidebar dan accordion juga harus aman saat pengguna membalik arah gerakan
+sebelum selesai: callback animasi yang kedaluwarsa tidak boleh mengunci lebar/tinggi
+atau menyembunyikan konten setelah dibuka kembali. Host accordion tetap terlihat
+selama gerak menutup, lalu dibersihkan ke keadaan dasar setelah selesai. Jika
+Windows meminta mengurangi animasi, sidebar dan accordion langsung memakai keadaan
+akhir tanpa menunggu clock animasi.
 
 ## Font antarmuka & skala ukuran huruf
 

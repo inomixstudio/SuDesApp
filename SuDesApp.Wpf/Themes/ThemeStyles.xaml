@@ -80,6 +80,10 @@
          supaya terasa terangkat di atas konten tanpa aturan bayangan per view. -->
     <DropShadowEffect x:Key="BayanganLembut" BlurRadius="14" ShadowDepth="3"
                       Opacity="0.22" Direction="270" Color="{StaticResource BayanganHitamColor}"/>
+    <!-- Bayangan hover khusus kartu interaktif: sedikit lebih lebar dan dalam agar
+         keadaan dapat diklik terbaca tanpa membuat panel biasa ikut tampak melayang. -->
+    <DropShadowEffect x:Key="BayanganKartuInteraktif" BlurRadius="20" ShadowDepth="5"
+                      Opacity="0.28" Direction="270" Color="{StaticResource BayanganHitamColor}"/>
 
     <!-- Bayangan lebih dalam untuk kartu melayang besar (jendela login) supaya
          terpisah jelas dari latar tanpa aturan bayangan per view. -->
@@ -174,8 +178,15 @@
                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
+                        <!-- Fokus keyboard harus tetap jelas meski tombol hanya berupa teks/ikon. -->
+                        <Border x:Name="FocusRing" Margin="1" CornerRadius="{StaticResource RadiusTombol}"
+                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"
+                                IsHitTestVisible="False" Opacity="0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
                         </Trigger>
@@ -257,9 +268,15 @@
                             <Border x:Name="TekanLapis" CornerRadius="{StaticResource RadiusTombolIkon}" Opacity="0"
                                     Background="{DynamicResource LapisanTekanBrush}"/>
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border x:Name="FocusRing" Margin="1" CornerRadius="{StaticResource RadiusTombolIkon}"
+                                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"
+                                    IsHitTestVisible="False" Opacity="0"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="FocusRing" Property="Opacity" Value="1"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>

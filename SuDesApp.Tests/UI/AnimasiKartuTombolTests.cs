@@ -94,6 +94,8 @@ namespace SuDesApp.Tests.UI
             Assert.Contains("x:Name=\"SorotLapis\"", isi, StringComparison.Ordinal);
             Assert.Contains("x:Name=\"TekanLapis\"", isi, StringComparison.Ordinal);
             Assert.Contains("ctrl:TekananHalus.Aktif", isi, StringComparison.Ordinal);
+            Assert.Contains("x:Name=\"FocusRing\"", isi, StringComparison.Ordinal);
+            Assert.Contains("IsKeyboardFocused", isi, StringComparison.Ordinal);
             Assert.DoesNotContain("TargetName=\"bd\" Property=\"Background\"", isi, StringComparison.Ordinal);
         }
 
@@ -127,10 +129,13 @@ namespace SuDesApp.Tests.UI
 
                 FrameworkElement sorot = Cari(tombol, "SorotLapis")!;
                 FrameworkElement tekan = Cari(tombol, "TekanLapis")!;
+                FrameworkElement fokus = Cari(tombol, "FocusRing")!;
                 Assert.NotNull(sorot);
                 Assert.NotNull(tekan);
+                Assert.NotNull(fokus);
                 Assert.True(((UIElement)sorot).Opacity == 0d, "lapisan sorot harus mulai tidak terlihat");
                 Assert.True(((UIElement)tekan).Opacity == 0d, "lapisan tekan harus mulai tidak terlihat");
+                Assert.True(((UIElement)fokus).Opacity == 0d, "cincin fokus hanya muncul saat tombol difokuskan");
                 Assert.Same(gaya, tombol.Style);
                 jendela.Close();
             });
@@ -153,6 +158,40 @@ namespace SuDesApp.Tests.UI
             while (dir is not null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "SuDesApp.slnx")))
                 dir = dir.Parent;
             return dir?.FullName ?? throw new InvalidOperationException("Repo tidak ditemukan.");
+        }
+
+        [Fact]
+        public void Gaya_KartuInteraktifMemakaiBayanganHoverDanFokusKeyboard()
+        {
+            string akar = CariAkarRepo();
+            string theme = System.IO.File.ReadAllText(
+                System.IO.Path.Combine(akar, "SuDesApp.Wpf", "Themes", "ThemeStyles.xaml"),
+                System.Text.Encoding.UTF8);
+            string beranda = System.IO.File.ReadAllText(
+                System.IO.Path.Combine(akar, "SuDesApp.Wpf", "Views", "BerandaView.xaml"),
+                System.Text.Encoding.UTF8);
+            string template = System.IO.File.ReadAllText(
+                System.IO.Path.Combine(akar, "SuDesApp.Wpf", "Views", "TemplateSuratView.xaml"),
+                System.Text.Encoding.UTF8);
+
+            Assert.Contains("x:Key=\"BayanganKartuInteraktif\"", theme, StringComparison.Ordinal);
+            Assert.Contains("x:Name=\"FocusRing\"", beranda, StringComparison.Ordinal);
+            Assert.Contains("IsKeyboardFocused", beranda, StringComparison.Ordinal);
+            Assert.Contains("BayanganKartuInteraktif", beranda, StringComparison.Ordinal);
+            Assert.Contains("x:Name=\"FocusRing\"", template, StringComparison.Ordinal);
+            Assert.Contains("IsKeyboardFocusWithin", template, StringComparison.Ordinal);
+            Assert.Contains("BayanganKartuInteraktif", template, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void ZonaAngkat_hanya_memperluas_batas_bawah_tidak_mengunci_hover_di_atas()
+        {
+            Assert.True(TransformAman.TitikMasihDiZonaAngkat(new Point(40, 102), 100, 100, 3));
+            Assert.True(TransformAman.TitikMasihDiZonaAngkat(new Point(40, 50), 100, 100, 3));
+            Assert.False(TransformAman.TitikMasihDiZonaAngkat(new Point(40, -1), 100, 100, 3));
+            Assert.False(TransformAman.TitikMasihDiZonaAngkat(new Point(40, 105), 100, 100, 3));
+            Assert.False(TransformAman.TitikMasihDiZonaAngkat(new Point(-3, 50), 100, 100, 3));
+            Assert.False(TransformAman.TitikMasihDiZonaAngkat(new Point(40, 50), 100, 100, 0));
         }
 
         [Fact]

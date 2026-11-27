@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:u="clr-namespace:SuDesApp.Wpf.Utilities"
         Title="Login Surat Desa"
-        Icon="pack://application:,,,/Resources/AppIcon.ico"
+        Icon="pack://application:,,,/SuDesApp;component/Resources/AppIcon.ico"
         Width="400" SizeToContent="Height" VerticalAlignment="Center"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
@@ -52,7 +52,7 @@
                             <!-- Logo = ikon aplikasi baru (amplop + segel) — identitas visual konsisten -->
                             <Border Width="52" Height="52" CornerRadius="12"
                                     Background="Transparent" HorizontalAlignment="Center" Margin="0,0,0,10">
-                                <Image Source="pack://application:,,,/Resources/AppIcon-256.png" Stretch="Uniform"/>
+                                <Image Source="pack://application:,,,/SuDesApp;component/Resources/AppIcon-256.png" Stretch="Uniform"/>
                             </Border>
                             <TextBlock Text="SURAT DESA" Foreground="{DynamicResource HeaderTextBrush}"
                                        FontSize="20" FontWeight="Bold" HorizontalAlignment="Center"/>
