@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Resources;
 using System.Threading;
 using System.Windows;
 using SuDesApp.Wpf;
@@ -63,6 +65,31 @@ namespace SuDesApp.Tests.UI
                 // hanya tidak melempar saat halaman dibuat.
                 Assert.NotNull(Application.Current!.Resources["BoolToVis"]);
             });
+        }
+
+        [Fact]
+        public void Ikon_aplikasi_terembed_sebagai_resource()
+        {
+            // Ikon jendela dimuat lewat pack URI saat MainWindow/LoginWindow diparse.
+            // Pernah terjadi: resource ini tidak ikut ter-embed (build output rusak)
+            // sehingga aplikasi TIDAK BISA DIMULAI sama sekali dengan pesan
+            // "Cannot locate resource 'resources/appicon.ico'" — sementara uji view
+            // tidak menangkapnya karena MainWindow/LoginWindow butuh ViewModel.
+            var asm = typeof(App).Assembly;
+            using var stream = asm.GetManifestResourceStream("SuDesApp.g.resources");
+            Assert.True(stream is not null, "SuDesApp.g.resources tidak ada di assembly aplikasi");
+
+            var nama = new List<string>();
+            using (var baca = new ResourceReader(stream!))
+            {
+                foreach (DictionaryEntry e in baca)
+                {
+                    nama.Add(e.Key?.ToString() ?? string.Empty);
+                }
+            }
+
+            Assert.Contains("resources/appicon.ico", nama);
+            Assert.Contains("resources/appicon-256.png", nama);
         }
     }
 }
