@@ -150,9 +150,15 @@ namespace SuDesApp.Wpf.ViewModels
 
             TambahBaris(new SettingRowVM(
                 "Unduh pembaruan otomatis di latar belakang",
-                "Saat aktif, pembaruan yang ditemukan langsung diunduh di latar belakang tanpa perlu membuka menu Pembaruan. Setelah selesai, lonceng notifikasi menawarkan \"Instal Sekarang\" atau \"Instal Saat Keluar\". Saat nonaktif, pembaruan hanya diberitahukan dan diunduh bila Anda memintanya dari menu Pembaruan.",
+                "Saat aktif, pembaruan yang ditemukan langsung diunduh di latar belakang tanpa perlu membuka menu Pembaruan. Saat nonaktif, pembaruan hanya diberitahukan dan diunduh bila Anda memintanya dari menu Pembaruan.",
                 AppPreferenceStore.IsUnduhPembaruanOtomatis(),
                 v => AppPreferenceStore.SetUnduhPembaruanOtomatis(v)));
+
+            TambahBaris(new SettingRowVM(
+                "Pasang pembaruan otomatis saat aplikasi ditutup",
+                "Saat aktif, pembaruan yang selesai diunduh dan lolos verifikasi akan dipasang otomatis setelah aplikasi ditutup, lalu aplikasi dibuka kembali. Pilih Tunda pada notifikasi untuk melewati pemasangan saat keluar kali ini. Saat nonaktif, pemasangan hanya dimulai bila Anda memilih Instal Sekarang atau Instal Saat Keluar dari notifikasi/menu Pembaruan.",
+                AppPreferenceStore.IsPasangPembaruanSaatKeluarOtomatis(),
+                v => AppPreferenceStore.SetPasangPembaruanSaatKeluarOtomatis(v)));
 
             TambahBarisAngka(new SettingRowAngkaVM(
                 "Batas ukuran unduhan otomatis (MB)",

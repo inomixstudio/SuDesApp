@@ -12,12 +12,12 @@ namespace SuDesApp.Wpf.Services
 {
     /// <summary>
     /// Satu pemilik pekerjaan pembaruan di latar belakang: memeriksa rilis terbaru
-    /// setelah pengguna masuk, MENGUNDUH paketnya tanpa diminta (tambalan kecil bila
-    /// tersedia, installer penuh bila tidak), lalu mengabari lewat lonceng dengan dua
-    /// pilihan — <b>Instal Sekarang</b> atau <b>Instal Saat Keluar</b>.
+    /// setelah pengguna masuk, mengunduh paketnya otomatis (tambalan kecil bila
+    /// tersedia, installer penuh bila tidak), memverifikasi installer penuh, lalu
+    /// mengabari lewat lonceng. Pemasangan otomatis saat keluar aktif secara bawaan
+    /// dan dapat ditunda atau dinonaktifkan di Pengaturan Aplikasi.
     ///
-    /// Pemasangan sendiri tidak punya halaman konfirmasi: pemilihan waktu di
-    /// notifikasi adalah satu-satunya keputusan. Sesudah itu aplikasi menutup,
+    /// Pemasangan sendiri tidak punya halaman konfirmasi. Sesudah dijadwalkan aplikasi menutup,
     /// installer berjalan senyap (hanya jendela kemajuan pemasangan), dan aplikasi
     /// dibuka kembali — lihat <see cref="PemasangPembaruan"/>.
     ///
@@ -44,8 +44,8 @@ namespace SuDesApp.Wpf.Services
         private string? _jalurInstaller;
         private string? _versiSiap;
 
-        /// <summary>Pengguna memilih "Instal Saat Keluar" untuk paket yang siap ini.</summary>
-        private bool _pasangSaatKeluar;
+        /// <summary>Keputusan sesi atas pemasangan otomatis; null berarti mengikuti preferensi terbaru.</summary>
+        private bool? _pilihanPasangSaatKeluar;
 
         /// <summary>Judul kabar "siap dipasang" — dipakai juga untuk menggantinya saat pilihan berubah.</summary>
         private const string JudulSiap = "Pembaruan siap dipasang";
@@ -189,7 +189,7 @@ namespace SuDesApp.Wpf.Services
                     _tambalanSiap = siap;
                     _jalurInstaller = null;
                     _versiSiap = siap.Versi;
-                    _pasangSaatKeluar = false;
+                    _pilihanPasangSaatKeluar = null;
                 }
 
                 KabariSiap(siap.Versi, siap.TotalByte, "pembaruan kecil");
@@ -239,12 +239,37 @@ namespace SuDesApp.Wpf.Services
                     rilis, new Progress<int>(), cancellationToken);
             }
 
+            bool tandaTanganValid = await Task.Run(
+                () => VerifikasiTandaTanganInstaller.Valid(jalurInstaller, out _),
+                cancellationToken);
+            if (!tandaTanganValid)
+            {
+                _logger.LogError("Installer pembaruan {Versi} ditolak karena tanda tangan Authenticode tidak valid: {Berkas}",
+                    versi, jalurInstaller);
+                try
+                {
+                    File.Delete(jalurInstaller);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Installer tetap ditolak; penghapusan gagal hanya menyisakan berkas tak terpakai.
+                    _logger.LogWarning(ex, "Gagal menghapus installer pembaruan yang ditolak: {Berkas}", jalurInstaller);
+                }
+
+                _notifications.Error(
+                    "Installer pembaruan ditolak demi keamanan",
+                    $"Tanda tangan digital installer pembaruan {versi} tidak valid. Berkas tidak akan dijalankan; buka menu Pembaruan atau hubungi pengembang aplikasi.",
+                    "pembaruan");
+                PembaruanDitemukan?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+
             lock (_kunci)
             {
                 _tambalanSiap = null;
                 _jalurInstaller = jalurInstaller;
                 _versiSiap = versi;
-                _pasangSaatKeluar = false;
+                _pilihanPasangSaatKeluar = null;
             }
 
             KabariSiap(versi, ukuranInstaller, "installer penuh");
@@ -277,7 +302,7 @@ namespace SuDesApp.Wpf.Services
             lock (_kunci)
             {
                 if (_tambalanSiap == null && string.IsNullOrWhiteSpace(_jalurInstaller)) return;
-                _pasangSaatKeluar = true;
+                _pilihanPasangSaatKeluar = true;
             }
 
             // Kabar "siap dipasang" diganti kabar konfirmasi: satu pembaruan cukup
@@ -292,16 +317,36 @@ namespace SuDesApp.Wpf.Services
         }
 
         /// <summary>
+        /// Tunda pemasangan otomatis untuk sesi ini. Paket tetap tersimpan dan dapat
+        /// dipasang dari halaman Pembaruan atau saat aplikasi ditutup lagi.
+        /// </summary>
+        public void TundaPemasangan()
+        {
+            lock (_kunci)
+            {
+                _pilihanPasangSaatKeluar = false;
+            }
+
+            _notifications.HapusPesanLama(JudulSiap);
+            _notifications.Info(
+                "Pemasangan pembaruan ditunda",
+                $"Pembaruan {VersiSiap} sudah diunduh dan akan tetap tersedia. Anda dapat memasangnya dari menu Pembaruan atau menutup aplikasi lagi setelah mengaktifkan pemasangan otomatis.",
+                "pembaruan",
+                new[] { new NotificationAction("Instal Sekarang", PasangSekarang, primary: true) });
+        }
+
+        /// <summary>
         /// Dipanggil dari <c>App.OnExit</c> setelah jendela utama tertutup.
-        /// Mengembalikan <c>true</c> bila pemasangan baru dijadwalkan (proses
-        /// pemasang eksternal yang menjalankannya), atau <c>false</c> bila tak ada
-        /// pilihan "Instal Saat Keluar" yang perlu ditindaklanjuti.
+        /// Mengembalikan <c>true</c> bila pemasangan dijadwalkan (proses pemasang
+        /// eksternal yang menjalankannya), atau <c>false</c> bila tidak perlu dipasang.
         /// </summary>
         public bool SiapkanPemasanganSaatKeluar()
         {
             lock (_kunci)
             {
-                if (!_pasangSaatKeluar) return false;
+                bool pasang = _pilihanPasangSaatKeluar
+                              ?? AppPreferenceStore.IsPasangPembaruanSaatKeluarOtomatis();
+                if (!pasang) return false;
                 if (_tambalanSiap == null && string.IsNullOrWhiteSpace(_jalurInstaller)) return false;
             }
 
@@ -455,21 +500,24 @@ namespace SuDesApp.Wpf.Services
 
         private void KabariSiap(string versi, long ukuran, string jenis)
         {
+            bool pasangSaatKeluar = AppPreferenceStore.IsPasangPembaruanSaatKeluarOtomatis();
             var aksi = new List<NotificationAction>
             {
                 new("Instal Sekarang", PasangSekarang, primary: true),
-                new("Instal Saat Keluar", PasangSaatKeluar)
+                pasangSaatKeluar
+                    ? new NotificationAction("Tunda", TundaPemasangan)
+                    : new NotificationAction("Instal Saat Keluar", PasangSaatKeluar)
             };
 
             string ukuranTeks = ukuran > 0 ? $" ({KemajuanUnduhan.Ukuran(ukuran)})" : string.Empty;
+            string instruksi = pasangSaatKeluar
+                ? "Pembaruan akan dipasang otomatis saat aplikasi ditutup. Pilih Instal Sekarang untuk memasangnya sekarang, atau Tunda untuk melewati pemasangan saat keluar kali ini."
+                : "Pilih Instal Sekarang atau Instal Saat Keluar untuk menentukan waktu pemasangan.";
 
             _notifications.Success(
                 JudulSiap,
                 $"Pembaruan {versi} — {jenis}{ukuranTeks} — sudah terunduh di latar belakang.\n" +
-                "Pilih waktunya:\n" +
-                "• Instal Sekarang — aplikasi menutup, memasang otomatis, lalu terbuka lagi.\n" +
-                "• Instal Saat Keluar — dipasang otomatis ketika aplikasi ditutup.\n" +
-                "Pemasangan berjalan tanpa pertanyaan, hanya menampilkan kemajuan.",
+                instruksi + "\nPemasangan berjalan tanpa pertanyaan, hanya menampilkan kemajuan.",
                 "pembaruan",
                 aksi);
 

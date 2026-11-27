@@ -46,6 +46,7 @@ namespace SuDesApp.Utilities
         {
             var skrip = new StringBuilder();
             skrip.Append($"Wait-Process -Id {idProses} -Timeout {batasTungguDetik} -ErrorAction SilentlyContinue; ");
+            skrip.Append($"if ((Get-AuthenticodeSignature -LiteralPath {Kutip(jalurInstaller)}).Status -ne 'Valid') {{ exit 1 }}; ");
             skrip.Append($"Start-Process -FilePath {Kutip(jalurInstaller)}");
             skrip.Append(" -ArgumentList ");
             skrip.Append(string.Join(",", Array.ConvertAll(Argumen, Kutip)));

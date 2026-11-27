@@ -35,6 +35,7 @@ public sealed class PemasangPembaruanTests
             batasTungguDetik: 180);
 
         Assert.StartsWith("Wait-Process -Id 4321 -Timeout 180", skrip);
+        Assert.Contains("Get-AuthenticodeSignature", skrip);
         Assert.Contains(@"-FilePath 'C:\unduhan\SuDesApp_2.9.0_Setup.exe'", skrip);
         Assert.Contains(
             "-ArgumentList '/SILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS'",
@@ -42,10 +43,14 @@ public sealed class PemasangPembaruanTests
 
         // Pemasangan harus selesai (-Wait) sebelum aplikasi dibuka kembali; kalau
         // tidak, aplikasi baru memegang berkas saat installer menimpanya.
-        int pemasangan = skrip.IndexOf("-Wait", StringComparison.Ordinal);
+        int pemeriksaanTandaTangan = skrip.IndexOf("Get-AuthenticodeSignature", StringComparison.Ordinal);
+        int pemasangan = skrip.IndexOf("Start-Process -FilePath 'C:\\unduhan\\SuDesApp_2.9.0_Setup.exe'", StringComparison.Ordinal);
+        int tungguSelesai = skrip.IndexOf("-Wait", pemasangan, StringComparison.Ordinal);
         int bukaLagi = skrip.LastIndexOf(@"Start-Process -FilePath 'C:\Program\SuDesApp.exe'", StringComparison.Ordinal);
-        Assert.True(pemasangan > 0);
-        Assert.True(bukaLagi > pemasangan);
+        Assert.True(pemeriksaanTandaTangan > 0);
+        Assert.True(pemasangan > pemeriksaanTandaTangan);
+        Assert.True(tungguSelesai > pemasangan);
+        Assert.True(bukaLagi > tungguSelesai);
     }
 
     [Fact]

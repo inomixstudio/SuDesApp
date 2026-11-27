@@ -174,6 +174,7 @@ namespace SuDesApp.Utilities
         public const string KeyCleanupOldExports = "cleanupOldExports";
         public const string KeyPeriksaPembaruan = "periksaPembaruan";
         public const string KeyUnduhPembaruanOtomatis = "unduhPembaruanOtomatis";
+        public const string KeyPasangPembaruanSaatKeluarOtomatis = "pasangPembaruanSaatKeluarOtomatis";
         public const string KeyBatasUkuranTambalanMb = "batasUkuranTambalanMb";
         public const string KeyBatasUkuranUnduhanMb = "batasUkuranUnduhanMb";
         public const string KeyStartupDiamDiam = "startupDiamDiam";
@@ -288,8 +289,8 @@ namespace SuDesApp.Utilities
 
         /// <summary>
         /// Periksa pembaruan aplikasi otomatis saat aplikasi dibuka (default: aktif).
-        /// Hanya membaca informasi rilis terbaru di latar belakang lalu memberi tahu
-        /// lewat lonceng notifikasi; pemasangan tetap menunggu persetujuan pengguna.
+        /// Informasi rilis diperiksa di latar belakang; unduhan dan pemasangan mengikuti
+        /// preferensi otomatis masing-masing dan tetap dapat ditunda pengguna.
         /// </summary>
         public static bool IsPeriksaPembaruanSaatMulai() => GetBool(KeyPeriksaPembaruan, true);
         public static void SetPeriksaPembaruanSaatMulai(bool v) => SetBool(KeyPeriksaPembaruan, v);
@@ -297,10 +298,20 @@ namespace SuDesApp.Utilities
         /// <summary>
         /// Unduh pembaruan yang ditemukan ke latar belakang tanpa menunggu pengguna
         /// menekan tombol di halaman Pembaruan (default: aktif). Setelah selesai,
-        /// lonceng notifikasi menawarkan "Instal sekarang" atau "Instal saat keluar".
+        /// paket dipasang otomatis saat aplikasi ditutup, kecuali pilihan itu dimatikan.
         /// </summary>
         public static bool IsUnduhPembaruanOtomatis() => GetBool(KeyUnduhPembaruanOtomatis, true);
         public static void SetUnduhPembaruanOtomatis(bool v) => SetBool(KeyUnduhPembaruanOtomatis, v);
+
+        /// <summary>
+        /// Pasang pembaruan yang sudah diunduh secara otomatis setelah aplikasi
+        /// ditutup (default: aktif). Pemasang menunggu proses aplikasi berakhir,
+        /// memasang, lalu membuka aplikasi kembali.
+        /// </summary>
+        public static bool IsPasangPembaruanSaatKeluarOtomatis() =>
+            GetBool(KeyPasangPembaruanSaatKeluarOtomatis, true);
+        public static void SetPasangPembaruanSaatKeluarOtomatis(bool v) =>
+            SetBool(KeyPasangPembaruanSaatKeluarOtomatis, v);
 
         /// <summary>
         /// Batas ukuran installer penuh yang boleh diunduh otomatis di latar belakang
