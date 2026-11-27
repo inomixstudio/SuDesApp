@@ -231,7 +231,12 @@ Dua jebakan yang sudah dibayar mahal:
 Animasi sidebar dan accordion juga harus aman saat pengguna membalik arah gerakan
 sebelum selesai: callback animasi yang kedaluwarsa tidak boleh mengunci lebar/tinggi
 atau menyembunyikan konten setelah dibuka kembali. Host accordion tetap terlihat
-selama gerak menutup, lalu dibersihkan ke keadaan dasar setelah selesai. Jika
+selama gerak menutup, lalu dibersihkan ke keadaan dasar setelah selesai. Trigger
+`IsExpanded` → `ExpandSite` Visible di `AccordionTemplate` wajib ada: host yang
+`Collapsed` tidak pernah mewujudkan isinya, sedangkan `AnimasikanAccordion`
+mencari `AccordionContent` di pohon visual — tanpa trigger itu akordeon "terbuka"
+tetapi daftar anaknya tidak pernah muncul, tanpa galat apa pun. Dijaga
+`AkordeonSidebarTests`. Jika
 Windows meminta mengurangi animasi, sidebar dan accordion langsung memakai keadaan
 akhir tanpa menunggu clock animasi.
 

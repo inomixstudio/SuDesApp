@@ -1,4 +1,4 @@
-﻿<Window x:Class="SuDesApp.Wpf.MainWindow"
+<Window x:Class="SuDesApp.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
@@ -161,6 +161,19 @@
                             <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
+                            <!-- Trigger ini WAJIB ada, jangan dihapus walau animasi
+                                 dijalankan kode: AnimasikanAccordion mencari
+                                 StackPanel AccordionContent di pohon visual, dan
+                                 ContentPresenter yang Collapsed tidak pernah
+                                 mewujudkan isinya — tanpa setter ini pencarian itu
+                                 selalu gagal sehingga daftar anak tidak pernah
+                                 muncul (gejala: akordeon "terbuka" tapi kosong).
+                                 Saat menutup, nilai lokal dari animasi menang atas
+                                 setter ini, jadi isi tetap terlihat selama
+                                 penyusutan berlangsung. -->
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                            </Trigger>
                             <!-- Mode ciut (hanya ikon): daftar anak disembunyikan; klik
                                  header akan melebarkan sidebar lagi (lihat kode-behind). -->
                             <DataTrigger Binding="{Binding DataContext.SidebarCiut, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
