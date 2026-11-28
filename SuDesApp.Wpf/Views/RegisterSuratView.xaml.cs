@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -37,7 +39,34 @@ namespace SuDesApp.Wpf.Views
                 if (row?.DataContext is SuratDisplayModel model)
                 {
                     vm.SelectedSurat = model;
+                    AturMenuUntukBaris(row, model);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Sembunyikan aksi status yang mustahil: mengubah ke status yang sedang
+        /// dipakai, atau status apa pun pada surat yang sudah dibatalkan. Aksi
+        /// dokumen (pratinjau/edit/cetak) dimatikan lewat binding di XAML; hanya
+        /// perbandingan status ini yang butuh kode karena Tag tidak bisa
+        /// dibandingkan langsung dengan DataContext baris.
+        /// </summary>
+        private static void AturMenuUntukBaris(ListBoxItem row, SuratDisplayModel model)
+        {
+            if (row.ContextMenu is not { } menu) return;
+
+            foreach (var item in menu.Items.OfType<MenuItem>())
+            {
+                if (item.Tag is not string status ||
+                    status is not ("Active" or "Draft" or "Cancelled"))
+                {
+                    continue;
+                }
+
+                item.Visibility = model.Dibatalkan ||
+                    string.Equals(status, model.Status, StringComparison.OrdinalIgnoreCase)
+                    ? Visibility.Collapsed
+                    : Visibility.Visible;
             }
         }
 

@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Specialized;
 using System.ComponentModel.DataAnnotations;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -51,6 +53,7 @@ namespace SuDesApp.Wpf.Input
         private string _kewarganegaraan = string.Empty;
         private bool _isKades = true;
         private bool _nomorSuratEnabled = true;
+        private IReadOnlyList<(string Kunci, object? Nilai)>? _keadaanAwal;
 
         protected readonly ILogger _logger;
         protected readonly AppConfig _appConfig;
@@ -136,6 +139,10 @@ namespace SuDesApp.Wpf.Input
 
         public string PejabatLabel => IsKadesSelected ? "Kepala Desa" : "Sekretaris Desa";
 
+        /// <summary>Benar bila nilai isian berubah sejak data awal form disiapkan.</summary>
+        internal bool AdaPerubahanSejakAwal => _keadaanAwal != null
+            && !_keadaanAwal.SequenceEqual(BacaNilaiIsian());
+
         public IReadOnlyList<string> JenisKelaminOptions => ValidJenisKelaminOptions;
         public IReadOnlyList<string> AgamaOptions => ValidAgamaOptions;
         public IReadOnlyList<string> StatusPerkawinanOptions => ValidStatusPerkawinanOptions;
@@ -146,6 +153,59 @@ namespace SuDesApp.Wpf.Input
         protected virtual Task FillSpecificDataAsync(SuratData? suratData) => Task.CompletedTask;
         protected virtual Task CollectSpecificDataAsync(SuratData? suratData) => Task.CompletedTask;
         protected virtual void ValidateSpecificFields(List<string> errors) { }
+
+        /// <summary>
+        /// Bekukan nilai semua properti skalar yang dapat diedit sesudah isian
+        /// bawaan dan nomor surat otomatis siap. Ini mencakup field khusus tiap
+        /// jenis surat tanpa duplikasi daftar field di host form.
+        /// </summary>
+        internal void TangkapKeadaanAwal() => _keadaanAwal = BacaNilaiIsian();
+
+        private IReadOnlyList<(string Kunci, object? Nilai)> BacaNilaiIsian()
+        {
+            var nilai = new List<(string Kunci, object? Nilai)>();
+            var properti = GetType().GetProperties()
+                .Where(p => p.CanRead && !p.GetIndexParameters().Any())
+                .OrderBy(p => p.Name, StringComparer.Ordinal);
+
+            foreach (var p in properti)
+            {
+                if (p.SetMethod?.IsPublic == true && JenisNilaiSkalar(p.PropertyType))
+                {
+                    nilai.Add((p.Name, p.GetValue(this)));
+                    continue;
+                }
+
+                if (typeof(INotifyCollectionChanged).IsAssignableFrom(p.PropertyType)
+                    && p.GetValue(this) is IEnumerable items)
+                {
+                    var indeks = 0;
+                    foreach (var item in items)
+                    {
+                        var awalan = $"{p.Name}[{indeks++}]";
+                        nilai.Add((awalan, item?.GetType()));
+                        if (item == null) continue;
+
+                        foreach (var kolom in item.GetType().GetProperties()
+                                     .Where(k => k.CanRead && k.SetMethod?.IsPublic == true
+                                         && !k.GetIndexParameters().Any() && JenisNilaiSkalar(k.PropertyType))
+                                     .OrderBy(k => k.Name, StringComparer.Ordinal))
+                        {
+                            nilai.Add(($"{awalan}.{kolom.Name}", kolom.GetValue(item)));
+                        }
+                    }
+                }
+            }
+
+            return nilai;
+        }
+
+        private static bool JenisNilaiSkalar(Type jenis)
+        {
+            jenis = Nullable.GetUnderlyingType(jenis) ?? jenis;
+            return jenis.IsPrimitive || jenis.IsEnum || jenis == typeof(string)
+                || jenis == typeof(decimal) || jenis == typeof(DateTime) || jenis == typeof(Guid);
+        }
 
         /// <summary>Dipanggil saat form dibuka (surat baru).</summary>
         public virtual async Task InitializeAsync(CancellationToken cancellationToken = default)

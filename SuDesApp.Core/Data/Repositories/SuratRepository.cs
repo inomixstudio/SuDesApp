@@ -707,7 +707,10 @@ namespace SuDesApp.Data.Repositories
             string cacheKey = $"Surat_{id}";
             var cached = await _cacheService.GetAsync<SuratData>(cacheKey, cancellationToken);
             if (cached != null)
+            {
+                cached.LampirkanRepositori(this, _wargaRepository, _desaRepository, _jenisSuratRepository);
                 return cached;
+            }
 
             await EnsureConnectionOpenAsync(cancellationToken);
             var query = _queryProvider.GetQuery("GetSuratById");
@@ -756,6 +759,9 @@ namespace SuDesApp.Data.Repositories
             var surat = result.FirstOrDefault();
             if (surat != null)
             {
+                // Validasi/edit/penerbitan memakai objek ini; repository harus ikut
+                // dilekatkan karena Dapper hanya memetakan kolom database.
+                surat.LampirkanRepositori(this, _wargaRepository, _desaRepository, _jenisSuratRepository);
                 surat.Desa = await _desaRepository.GetInfoDesaAsync(cancellationToken);
                 await LoadRelatedDataAsync(surat, transaction!, cancellationToken);
                 await _cacheService.SetAsync(cacheKey, surat, new MemoryCacheEntryOptions

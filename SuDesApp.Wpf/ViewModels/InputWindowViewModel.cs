@@ -37,6 +37,7 @@ namespace SuDesApp.Wpf.ViewModels
         private string _title = "Input Surat";
         private string _templateName = string.Empty;
         private bool _isBusy;
+        private bool _isInputReady;
         private bool _isEditMode;
         private int _editSuratId;
         private string _editOriginalNomor = string.Empty;
@@ -52,6 +53,13 @@ namespace SuDesApp.Wpf.ViewModels
         private Task? _tugasInisialisasi;
 
         public event Action? RequestClose;
+
+        /// <summary>
+        /// Kabar yang harus ditampilkan halaman tujuan setelah form ini ditutup
+        /// (mis. "surat disimpan sebagai draft"). Diisi hanya pada jalur yang
+        /// menutup form; halaman Register membacanya lalu menampilkan kartu.
+        /// </summary>
+        public string? InfoSetelahTutup { get; private set; }
 
         /// <summary>
         /// Terpanggil setelah surat tersimpan (baru atau hasil edit) dengan argumen ID surat.
@@ -84,9 +92,9 @@ namespace SuDesApp.Wpf.ViewModels
 
             _peringatan = peringatan;
             _previewKembali = previewDenganKembali;
-            SaveCommand = new AsyncRelayCommand(SaveAsync, () => !IsBusy && (_tugasInisialisasi == null || _tugasInisialisasi.IsCompleted));
+            SaveCommand = new AsyncRelayCommand(SaveAsync, () => !IsBusy && IsInputReady);
             CancelCommand = new AsyncRelayCommand(CancelAsync);
-            PratinjauCommand = new AsyncRelayCommand(PratinjauAsync, () => !IsBusy);
+            PratinjauCommand = new AsyncRelayCommand(PratinjauAsync, () => !IsBusy && IsInputReady);
             BukaPengaturanSuratCommand = new RelayCommand(BukaPengaturanSurat);
         }
 
@@ -203,6 +211,18 @@ namespace SuDesApp.Wpf.ViewModels
             private set => SetProperty(ref _inputView, value);
         }
 
+        /// <summary>Benar setelah nilai awal semua field form selesai disiapkan.</summary>
+        public bool IsInputReady
+        {
+            get => _isInputReady;
+            private set
+            {
+                if (!SetProperty(ref _isInputReady, value)) return;
+                ((AsyncRelayCommand)SaveCommand).RaiseCanExecuteChanged();
+                ((AsyncRelayCommand)PratinjauCommand).RaiseCanExecuteChanged();
+            }
+        }
+
         public bool IsBusy
         {
             get => _isBusy;
@@ -271,6 +291,7 @@ namespace SuDesApp.Wpf.ViewModels
             _isEditMode = false;
             _editSuratId = 0;
             _editOriginalNomor = string.Empty;
+            IsInputReady = false;
             (_input, var view) = _inputFactory.Create(templateName);
             InputView = view;
             Title = $"Input Surat — {FriendlyTypeName(templateName)}";
@@ -280,7 +301,10 @@ namespace SuDesApp.Wpf.ViewModels
             {
                 baseVm.SetEditMode(false);
                 _tugasInisialisasi = InitializeAsync(baseVm);
-                BeriTahuTombolSetelahInisialisasi();
+            }
+            else
+            {
+                IsInputReady = true;
             }
 
             // Peringatan data desa contoh muncul sendiri saat form dibuka, supaya
@@ -310,6 +334,7 @@ namespace SuDesApp.Wpf.ViewModels
 
             _templateName = existing.NamaJenis
                 ?? throw new InvalidOperationException("Jenis surat tidak diketahui.");
+            IsInputReady = false;
             _isEditMode = true;
             _editSuratId = idSurat;
             _editOriginalNomor = existing.NomorSurat ?? string.Empty;
@@ -328,43 +353,27 @@ namespace SuDesApp.Wpf.ViewModels
             }
 
             await PeriksaPeringatanDataContohAsync();
-        }
-
-        /// <summary>
-        /// Tombol Simpan menjadikan <see cref="_tugasInisialisasi"/> sebagai syarat
-        /// CanExecute-nya, tetapi AsyncRelayCommand di sini TIDAK memakai
-        /// CommandManager.RequerySuggested — CanExecute hanya ditinjau ulang saat
-        /// RaiseCanExecuteChanged dipanggil. Tanpa laporan ini, CanExecute dinilai
-        /// sekali di awal (tugas masih jalan → disabled) dan tombol Simpan tetap
-        /// mati walau isian sudah siap di semua jenis surat.
-        /// </summary>
-        private void BeriTahuTombolSetelahInisialisasi()
-        {
-            var tugas = _tugasInisialisasi;
-            if (tugas == null) return;
-
-            // Lanjutan dijalankan di thread UI bila ada (aplikasi WPF); pada uji
-            // tanpa SynchronizationContext cukup thread pool. Lanjutan berjalan
-            // juga saat tugas gagal — tombol tetap menyala agar pengguna bisa
-            // mencoba Simpan (galatnya dicatat di log oleh SaveAsync).
-            var scheduler = SynchronizationContext.Current != null
-                ? TaskScheduler.FromCurrentSynchronizationContext()
-                : TaskScheduler.Current;
-            tugas.ContinueWith(
-                _ => ((AsyncRelayCommand)SaveCommand).RaiseCanExecuteChanged(),
-                CancellationToken.None,
-                TaskContinuationOptions.ExecuteSynchronously,
-                scheduler);
+            IsInputReady = true;
         }
 
         /// <summary>Inisialisasi form lalu isi nomor surat otomatis (paritas WinForms).</summary>
         private async Task InitializeAsync(BaseSuratInputViewModel baseVm)
         {
-            await baseVm.InitializeAsync();
-
-            if (string.IsNullOrWhiteSpace(baseVm.GetNomorSurat()))
+            try
             {
-                await FillNomorSuratAsync(baseVm);
+                await baseVm.InitializeAsync();
+
+                if (string.IsNullOrWhiteSpace(baseVm.GetNomorSurat()))
+                {
+                    await FillNomorSuratAsync(baseVm);
+                }
+            }
+            finally
+            {
+                // Field tidak dapat diedit sebelum snapshot terbentuk, agar nilai
+                // awal yang diisi async tidak menelan perubahan yang mulai diketik.
+                baseVm.TangkapKeadaanAwal();
+                IsInputReady = true;
             }
         }
 
@@ -566,7 +575,12 @@ namespace SuDesApp.Wpf.ViewModels
         /// insert atomik → generate PDF → pratinjau. Semua keputusan simpan
         /// di SuratSaveService; VM hanya menyiapkan objek dan menampilkan hasil.
         /// </summary>
-        private async Task SaveNewAsync(ModeSimpan mode)
+        /// <param name="bukaPratinjau">
+        /// False untuk jalur yang langsung menutup form (simpan draft dari dialog
+        /// Batal): jangan buat PDF atau menavigasi ke pratinjau yang akan langsung
+        /// dibuang. Surat tetap tersimpan dan bisa dipratinjau dari Register.
+        /// </param>
+        private async Task<HasilSimpanSurat> SaveNewAsync(ModeSimpan mode, bool bukaPratinjau = true)
         {
             // Pastikan inisialisasi form (termasuk nomor otomatis) selesai lebih
             // dulu: Configure menjalankannya di latar supaya form cepat tampil.
@@ -590,6 +604,14 @@ namespace SuDesApp.Wpf.ViewModels
                 mode,
                 s => _input!.CollectDataAsync(s, mode));
 
+            if (!bukaPratinjau)
+            {
+                // Form akan ditutup; PDF dibuat nanti saat pengguna membuka
+                // pratinjau dari Register. Jangan menavigasi ke halaman yang
+                // langsung tertimpa (dulu menyisakan host kosong).
+                return hasil;
+            }
+
             await suratData.EnsureDesaDataLoadedAsync(_unitOfWork.DesaRepository);
 
             var pdfPath = await GeneratePdfAsync(suratData, hasil.ID_Surat);
@@ -601,29 +623,23 @@ namespace SuDesApp.Wpf.ViewModels
                 _navigation.Navigate(preview);
             }
 
-            if (hasil.Status == "Draft")
-            {
-                Pesan.Sukses("Surat tersimpan",
-                    $"Surat disimpan sebagai DRAFT (No. {suratData.NomorSurat}). " +
-                    "Lengkapi datanya lewat klik kanan surat di Register → Edit.",
-                    "simpan-surat");
-            }
-            else
-            {
-                Pesan.Sukses("Surat berhasil disimpan",
-                    $"Surat bernomor {suratData.NomorSurat} sudah tersimpan, dan pratinjauannya dibuka.",
-                    "simpan-surat");
-            }
+            // Jalur ini hanya dipakai tombol Simpan (ModeSimpan.Aktif); draft
+            // ditutup lewat SaveSuratAsDraftAsync tanpa membuat pratinjau.
+            Pesan.Sukses("Surat berhasil disimpan",
+                $"Surat bernomor {suratData.NomorSurat} sudah tersimpan, dan pratinjauannya dibuka.",
+                "simpan-surat");
             SuratSaved?.Invoke(hasil.ID_Surat);
 
             // Tidak memanggil RequestClose di sini: saat form dipasang di content
             // host utama (bukan modal), navigasi ke pratinjau sudah mengganti konten.
             // RequestClose hanya dipakai jalur batal/penyimpanan draft.
+            return hasil;
         }
 
         /// <summary>
         /// Alur edit: muat baris yang ada → kumpul sesuai mode → UpdateAsync → PDF baru.
-        /// Draft yang belum lengkap tetap tersimpan; yang sudah lengkap naik ke Aktif.
+        /// Draft tetap Draft (penerbitan lewat aksi Ubah Status); surat aktif wajib
+        /// tetap lengkap.
         /// </summary>
         private async Task SaveEditAsync()
         {
@@ -643,7 +659,7 @@ namespace SuDesApp.Wpf.ViewModels
 
             try
             {
-                var hasil = await _simpanService.PerbaruiAsync(existing, mode,
+                await _simpanService.PerbaruiAsync(existing,
                     s => _input!.CollectDataAsync(s, mode));
 
                 await existing.EnsureDesaDataLoadedAsync(_unitOfWork.DesaRepository);
@@ -678,12 +694,20 @@ namespace SuDesApp.Wpf.ViewModels
         }
 
         /// <summary>
-        /// Tombol Batal: bila pengguna sudah mulai mengisi data (NIK/Nama), tawarkan
+        /// Tombol Batal: bila pengguna sudah mengubah isian form, tawarkan
         /// menyimpan sebagai DRAFT agar isian tidak hilang; surat baru default-nya Aktif
         /// hanya bila disimpan lewat tombol Simpan. Mode edit: Batal cukup menutup form.
         /// </summary>
         private async Task CancelAsync()
         {
+            // Saat nilai awal masih dimuat, form belum dapat diedit; jangan menahan
+            // Batal menunggu pekerjaan latar yang tidak diperlukan lagi.
+            if (!IsInputReady)
+            {
+                RequestClose?.Invoke();
+                return;
+            }
+
             // Mode edit: tidak ada risiko kehilangan isian (data asli tetap di DB).
             if (_isEditMode)
             {
@@ -691,14 +715,10 @@ namespace SuDesApp.Wpf.ViewModels
                 return;
             }
 
-            // Deteksi isian: NIK atau Nama sudah diisi pada form aktif.
-            string? nik = null, nama = null;
-            if (_input is BaseSuratInputViewModel baseVm)
-            {
-                nik = baseVm.Nik?.Trim();
-                nama = baseVm.Nama?.Trim();
-            }
-            bool adaIsian = !string.IsNullOrWhiteSpace(nik) || !string.IsNullOrWhiteSpace(nama);
+            // Bandingkan seluruh field skalar form dengan nilai awalnya, termasuk
+            // field khusus jenis surat dan perubahan pejabat penandatangan.
+            bool adaIsian = _input is BaseSuratInputViewModel baseVm
+                && baseVm.AdaPerubahanSejakAwal;
 
             if (!adaIsian)
             {
@@ -710,9 +730,10 @@ namespace SuDesApp.Wpf.ViewModels
             {
                 bool simpanDraft = await _messageService.ShowConfirmationAsync(
                     "Surat Belum Disimpan",
-                    "Ada data yang sudah diisi (NIK/Nama).\n\n" +
-                    "YA = simpan sebagai DRAFT (dilanjutkan nanti lewat klik kanan di Register → Edit)\n" +
-                    "TIDAK = buang isian dan tutup form");
+                    "Ada isian yang sudah diubah.\n\n" +
+                    "YA = simpan sebagai DRAFT (lengkapi lewat Edit, lalu klik kanan → Ubah Status ke Aktif)\n" +
+                    "TIDAK = buang isian dan tutup form\n\n" +
+                    "Draft surat warga memerlukan identitas pemohon: NIK 16 digit, tempat lahir, dan tanggal lahir.");
 
                 if (simpanDraft)
                 {
@@ -724,6 +745,18 @@ namespace SuDesApp.Wpf.ViewModels
                     RequestClose?.Invoke();
                 }
             }
+            catch (ValidationException ex)
+            {
+                // Identitas pemohon belum lengkap: draft tidak bisa dibuat karena
+                // surat harus terhubung ke satu baris warga. Tampilkan jalan keluarnya,
+                // bukan pesan validator mentah (yang dulu bahkan mengulang NIK dua kali).
+                _logger.LogWarning(ex, "Draft surat {Template} ditolak: data belum lengkap", _templateName);
+                Pesan.Peringatan("Draft belum bisa disimpan",
+                    "Identitas pemohon belum lengkap, jadi draft belum bisa dibuat. " +
+                    "Isi NIK 16 digit, tempat lahir, dan tanggal lahir, lalu tekan Batal → YA lagi — " +
+                    "isian Anda masih utuh di form. Untuk membuang isian, tekan Batal lalu TIDAK.",
+                    "simpan-surat");
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Gagal pada alur batal/draft surat {Template}", _templateName);
@@ -734,14 +767,19 @@ namespace SuDesApp.Wpf.ViewModels
         }
 
         /// <summary>
-        /// Simpan isian saat ini sebagai surat DRAFT (boleh belum lengkap).
-        /// Bila data ternyata sudah lengkap/valid, surat langsung dianggap Aktif.
+        /// Simpan isian saat ini sebagai surat DRAFT. Status TETAP Draft walau
+        /// isiannya lengkap: pilihan pengguna di dialog Batal adalah menyimpan
+        /// draft, bukan menerbitkan surat. Form ditutup dan halaman tujuan
+        /// menampilkan kabar simpan lewat <see cref="InfoSetelahTutup"/>.
         /// </summary>
         private async Task SaveSuratAsDraftAsync()
         {
-            await SaveNewAsync(ModeSimpan.Draft);
+            var hasil = await SaveNewAsync(ModeSimpan.Draft, bukaPratinjau: false);
 
-            // Jalur batal/penyimpanan draft menutup form (paritas perilaku lama).
+            InfoSetelahTutup =
+                $"Surat {(string.IsNullOrWhiteSpace(hasil.NomorSurat) ? "" : "No. " + hasil.NomorSurat + " ")}" +
+                "disimpan sebagai DRAFT. Lengkapi lewat klik kanan surat di Register → Edit, lalu klik kanan → Ubah Status ke Aktif.";
+
             RequestClose?.Invoke();
         }
 

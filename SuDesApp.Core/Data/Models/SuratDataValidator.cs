@@ -24,7 +24,11 @@ namespace SuDesApp.Data.Models
             _desaRepository = desaRepository ?? throw new ArgumentNullException(nameof(desaRepository));
         }
 
-        public async Task<IEnumerable<string>> ValidateAsync()
+        /// <param name="paksaLengkap">
+        /// True = jangan pakai short-circuit Draft; ukur sebagai surat yang akan
+        /// diterbitkan. Dipakai pengukuran kelengkapan di SuratSaveService dan Register.
+        /// </param>
+        public async Task<IEnumerable<string>> ValidateAsync(bool paksaLengkap = false)
         {
             var errors = new List<string>();
 
@@ -32,7 +36,7 @@ namespace SuDesApp.Data.Models
             // pengguna menekan Batal lalu memilih "simpan sebagai draft").
             // Lewati validasi ketat agar draft tetap dapat disimpan dan
             // dilanjutkan lewat Edit — surat menjadi valid penuh saat dilengkapi.
-            if (string.Equals(_suratData.Status, "Draft", StringComparison.OrdinalIgnoreCase))
+            if (!paksaLengkap && string.Equals(_suratData.Status, "Draft", StringComparison.OrdinalIgnoreCase))
             {
                 LogValidationResults(errors);
                 return errors;

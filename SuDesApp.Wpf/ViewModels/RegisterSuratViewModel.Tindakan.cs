@@ -70,6 +70,45 @@ namespace SuDesApp.Wpf.ViewModels
 
             try
             {
+                // Pembatalan adalah jalan satu arah (surat tidak bisa diedit,
+                // diterbitkan, atau dipratinjau lagi). Jangan langsung berlaku
+                // hanya karena satu item menu tersentuh.
+                if (string.Equals(newStatus, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool batalkan = await _messageService.ShowConfirmationAsync(
+                        "Batalkan Surat",
+                        $"Batalkan surat nomor {target.NomorSurat}?\n\n" +
+                        "Surat yang dibatalkan tidak bisa diedit, diterbitkan, dipratinjau, atau dicetak lagi. " +
+                        "Status ini tidak bisa dikembalikan.\n\n" +
+                        "YA = batalkan surat, TIDAK = kembali tanpa mengubah apa pun.");
+                    if (!batalkan) return;
+                }
+
+                // Menerbitkan draft hanya sah bila isinya sudah lengkap. Ukur
+                // dengan aturan yang sama seperti saat menyimpan (SuratSaveService),
+                // bukan percaya pada label status baris.
+                if (string.Equals(newStatus, "Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    var lengkap = await _unitOfWork.SuratRepository.GetByIdAsync(target.ID_Surat);
+                    if (lengkap == null)
+                    {
+                        Pesan.Galat("Surat tidak ditemukan",
+                            $"Surat nomor {target.NomorSurat} tidak ada lagi di database. Muat ulang daftar.",
+                            "status-surat");
+                        return;
+                    }
+
+                    var kekurangan = await lengkap.UkurKekuranganAsync();
+                    if (kekurangan.Count > 0)
+                    {
+                        Pesan.Peringatan("Surat belum bisa diterbitkan",
+                            "Lengkapi dulu isian berikut lewat Edit Surat, lalu ubah statusnya lagi: " +
+                            string.Join("; ", kekurangan),
+                            "status-surat");
+                        return;
+                    }
+                }
+
                 var ok = await _unitOfWork.SuratRepository.UpdateStatusAsync(target.ID_Surat, newStatus);
                 if (ok)
                 {

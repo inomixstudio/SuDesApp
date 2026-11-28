@@ -97,28 +97,29 @@ namespace SuDesApp.Services
 
             await kumpulkan(suratData);
 
-            // Ukur kelengkapan dengan validasi penuh — surat dianggap aktif dulu agar
-            // validator tidak kena short-circuit mode Draft, lalu status asli dipulihkan.
-            var statusAsli = suratData.Status;
-            suratData.Status = "Active";
-            var kekurangan = (await suratData.ValidateAsync()).ToList();
-            suratData.Status = string.IsNullOrWhiteSpace(statusAsli) ? "Draft" : statusAsli;
+            // Ukur kelengkapan dengan validasi penuh. Helper yang sama dipakai
+            // Register saat mengaktifkan draft, jadi aturannya tidak bercabang.
+            var kekurangan = (await suratData.UkurKekuranganAsync()).ToList();
 
             bool draft = mode == ModeSimpan.Draft;
             if (!draft && kekurangan.Count > 0)
             {
                 throw new ValidationException("Surat belum lengkap: " + string.Join("; ", kekurangan));
             }
-            if (draft && kekurangan.Count > 0)
+
+            // Mode adalah permintaan pengguna, bukan tebakan: surat baru yang
+            // diminta Draft TETAP Draft walau isiannya kebetulan lengkap. Dulu
+            // baris ini menaikkannya ke Active, sehingga "simpan sebagai DRAFT"
+            // dari dialog Batal diam-diam menerbitkan surat bernomor.
+            if (draft)
             {
                 suratData.Status = "Draft";
                 _logger.LogInformation(
                     "Surat disimpan sebagai DRAFT ({Jumlah} kekurangan): {Ringkas}",
                     kekurangan.Count, string.Join("; ", kekurangan.Take(3)));
             }
-            else if (string.IsNullOrWhiteSpace(suratData.Status) || suratData.Status == "Draft")
+            else
             {
-                // Lengkap tetapi dipanggil lewat mode Draft → naik ke Aktif (paritas alur lama).
                 suratData.Status = "Active";
             }
 
@@ -142,13 +143,13 @@ namespace SuDesApp.Services
         }
 
         /// <summary>
-        /// Perbarui surat yang ada sesuai mode: draft boleh belum lengkap (otomatis
-        /// naik ke Aktif bila kini sudah lengkap), aktif wajib valid. Nomor surat
-        /// terkunci (tidak boleh berubah lewat edit).
+        /// Perbarui surat yang ada. Aturannya ditentukan status lama, bukan mode
+        /// pilihan pengguna: draft boleh belum lengkap dan TETAP draft (penerbitan
+        /// hanya lewat aksi status yang memeriksa kelengkapan); surat aktif wajib
+        /// tetap lengkap. Nomor surat terkunci.
         /// </summary>
         public async Task<HasilSimpanSurat> PerbaruiAsync(
             SuratData existing,
-            ModeSimpan mode,
             Func<SuratData, Task> kumpulkan,
             CancellationToken cancellationToken = default)
         {
@@ -165,17 +166,15 @@ namespace SuDesApp.Services
             existing.NomorSurat = nomorAsli;
             existing.Status = string.IsNullOrWhiteSpace(statusAsli) ? "Draft" : statusAsli;
 
-            // Ukur kelengkapan (aktif sementara agar tidak kena short-circuit Draft).
-            existing.Status = "Active";
-            var kekurangan = (await existing.ValidateAsync()).ToList();
-            existing.Status = string.IsNullOrWhiteSpace(statusAsli) ? "Draft" : statusAsli;
+            // Ukur kelengkapan penuh lewat helper yang sama dengan penyimpanan
+            // baru — tidak menyetel status sementara, jadi aman untuk objek
+            // yang masih dipakai halaman lain.
+            var kekurangan = (await existing.UkurKekuranganAsync()).ToList();
 
             if (!wasDraft && kekurangan.Count > 0)
             {
                 throw new ValidationException("Surat belum lengkap: " + string.Join("; ", kekurangan));
             }
-
-            existing.Status = wasDraft ? (kekurangan.Count > 0 ? "Draft" : "Active") : existing.Status;
 
             bool ok = await _unitOfWork.SuratRepository.UpdateAsync(existing);
             if (!ok)

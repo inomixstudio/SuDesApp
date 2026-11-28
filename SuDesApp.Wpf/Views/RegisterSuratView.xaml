@@ -45,6 +45,8 @@
                 <Button Command="{Binding DataContext.PreviewSuratCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                         CommandParameter="{Binding}"
                         ToolTip="Buka Pratinjau PDF"
+                        AutomationProperties.Name="Pratinjau PDF"
+                        IsEnabled="{Binding BisaDiubah}"
                         Width="28" Height="26" Margin="1"
                         Style="{StaticResource IconButton}">
                     <TextBlock Text="{x:Static u:IkonMenu.Pratinjau}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource AppIconFont}"/>
@@ -52,6 +54,8 @@
                 <Button Command="{Binding DataContext.EditSuratCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                         CommandParameter="{Binding}"
                         ToolTip="Edit Surat"
+                        AutomationProperties.Name="Edit Surat"
+                        IsEnabled="{Binding BisaDiubah}"
                         Width="28" Height="26" Margin="1"
                         Style="{StaticResource IconButton}">
                     <TextBlock Text="{x:Static u:IkonMenu.Ubah}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource AppIconFont}"/>
@@ -59,6 +63,7 @@
                 <Button Command="{Binding DataContext.ExportSuratPdfCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                         CommandParameter="{Binding}"
                         ToolTip="Ekspor ke PDF (Simpan Sebagai)"
+                        AutomationProperties.Name="Ekspor PDF"
                         Width="28" Height="26" Margin="1"
                         Style="{StaticResource IconButton}">
                     <TextBlock Text="{x:Static u:IkonMenu.Ekspor}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource AppIconFont}"/>
@@ -66,6 +71,8 @@
                 <Button Command="{Binding DataContext.PrintSuratCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
                         CommandParameter="{Binding}"
                         ToolTip="Cetak Dokumen"
+                        AutomationProperties.Name="Cetak Surat"
+                        IsEnabled="{Binding BisaDicetak}"
                         Width="28" Height="26" Margin="1"
                         Style="{StaticResource IconButton}">
                     <TextBlock Text="{x:Static u:IkonMenu.Cetak}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{StaticResource AppIconFont}"/>
@@ -82,6 +89,7 @@
         <ContextMenu x:Key="StatusContextMenu"
                      DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
             <MenuItem FontWeight="SemiBold"
+                      IsEnabled="{Binding PlacementTarget.DataContext.BisaDiubah, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Command="{Binding PreviewSuratCommand}"
                       CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Header="Pratinjau PDF">
                 <MenuItem.Icon>
@@ -89,6 +97,7 @@
                 </MenuItem.Icon>
             </MenuItem>
             <MenuItem
+                      IsEnabled="{Binding PlacementTarget.DataContext.BisaDiubah, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Command="{Binding EditSuratCommand}"
                       CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Header="Edit Surat">
                 <MenuItem.Icon>
@@ -103,6 +112,7 @@
                 </MenuItem.Icon>
             </MenuItem>
             <MenuItem
+                      IsEnabled="{Binding PlacementTarget.DataContext.BisaDicetak, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                       Command="{Binding PrintSuratCommand}"
                       CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" Header="Cetak Dokumen">
                 <MenuItem.Icon>

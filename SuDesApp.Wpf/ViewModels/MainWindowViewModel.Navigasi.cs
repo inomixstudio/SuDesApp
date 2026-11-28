@@ -255,11 +255,20 @@ namespace SuDesApp.Wpf.ViewModels
             _ => Task.CompletedTask
         };
 
-        private async Task ShowRegisterSuratAsync()
+        /// <param name="infoSetelahTutup">
+        /// Kabar dari form surat yang baru ditutup (mis. draft tersimpan). Register
+        /// adalah halaman induk form surat, jadi kabar itu tampil di sana — bukan
+        /// di form yang sudah tidak terlihat.
+        /// </param>
+        private async Task ShowRegisterSuratAsync(string? infoSetelahTutup = null)
         {
             try
             {
                 var vm = BuatScopeHalaman().GetRequiredService<RegisterSuratViewModel>();
+                if (!string.IsNullOrWhiteSpace(infoSetelahTutup))
+                {
+                    vm.Pesan.Sukses("Surat tersimpan sebagai draft", infoSetelahTutup, "simpan-surat");
+                }
                 _navigation.Navigate(vm);
             }
             catch (Exception ex)
@@ -1139,7 +1148,10 @@ namespace SuDesApp.Wpf.ViewModels
                 // InputSuratHostView dirender melalui DataTemplate InputWindowViewModel.
                 var vm = BuatScopeHalaman().GetRequiredService<InputWindowViewModel>();
                 vm.Configure(template);
-                vm.RequestClose += () => _navigation.ShowDefault();
+                // Kembali ke Register, bukan host kosong: form surat adalah anak
+                // halaman Register (jalur Edit sudah begitu). Saat draft disimpan,
+                // InfoSetelahTutup membawa kabar yang ditampilkan di sana.
+                vm.RequestClose += () => _ = ShowRegisterSuratAsync(vm.InfoSetelahTutup);
                 _navigation.Navigate(vm);
             }
             catch (NotSupportedException)

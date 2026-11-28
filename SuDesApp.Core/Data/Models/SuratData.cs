@@ -12,10 +12,10 @@ namespace SuDesApp.Data.Models
     public class SuratData
     {
         private readonly ILogger<SuratData> _logger;
-        private readonly ISuratRepository _suratRepository;
-        private readonly IWargaRepository _wargaRepository;
-        private readonly IDesaRepository _desaRepository;
-        private readonly IJenisSuratRepository _jenisSuratRepository;
+        private ISuratRepository _suratRepository;
+        private IWargaRepository _wargaRepository;
+        private IDesaRepository _desaRepository;
+        private IJenisSuratRepository _jenisSuratRepository;
 
         public int ID_Surat { get; set; }
 
@@ -185,6 +185,23 @@ namespace SuDesApp.Data.Models
 
         public SuratData() : this(null, null, null, null) { }
 
+        /// <summary>
+        /// Repository tidak ikut dipetakan Dapper. Tanpa ini, surat yang dibaca
+        /// ulang dari database hanya bisa divalidasi dasar (nomor/tanggal),
+        /// sehingga edit dan penerbitan draft lolos dari pemeriksaan warga.
+        /// </summary>
+        internal void LampirkanRepositori(
+            ISuratRepository suratRepository,
+            IWargaRepository wargaRepository,
+            IDesaRepository desaRepository,
+            IJenisSuratRepository jenisSuratRepository)
+        {
+            _suratRepository ??= suratRepository;
+            _wargaRepository ??= wargaRepository;
+            _desaRepository ??= desaRepository;
+            _jenisSuratRepository ??= jenisSuratRepository;
+        }
+
         public SuratData(
             ISuratRepository? suratRepository = null,
             IWargaRepository? wargaRepository = null,
@@ -320,28 +337,68 @@ namespace SuDesApp.Data.Models
         {
             try
             {
-                if (_wargaRepository == null || _desaRepository == null)
-                {
-                    _logger?.LogWarning("Repository dependencies are null. Skipping full validation.");
-                    var basicErrors = new List<string>();
-
-                    if (string.IsNullOrWhiteSpace(NomorSurat))
-                        basicErrors.Add("Nomor surat wajib diisi.");
-
-                    if (TanggalSurat == default)
-                        basicErrors.Add("Tanggal surat wajib diisi.");
-
-                    return basicErrors;
-                }
-
-                var validator = new SuratDataValidator(this, _logger, _wargaRepository, _desaRepository);
-                return await validator.ValidateAsync();
+                return await ValidateCoreAsync();
             }
             catch (Exception ex)
             {
                 _logger?.LogError(ex, "Error during validation, continuing with save operation");
                 return new List<string>();
             }
+        }
+
+        /// <summary>
+        /// Ukur kelengkapan surat seolah-olah akan diterbitkan — TANPA mengubah
+        /// status objek. Satu-satunya cara mengukur: validator melewati
+        /// pemeriksaan ketat untuk Draft, jadi pengukuran tidak boleh bergantung
+        /// pada status yang kebetulan sedang dipakai.
+        ///
+        /// Kegagalan pengukuran sengaja dibiarkan naik ke pemanggil: gerbang
+        /// penerbitan tidak boleh menganggap surat "lengkap" hanya karena
+        /// validasi gagal dijalankan.
+        ///
+        /// Dipakai <c>SuratSaveService</c> dan Register Surat — jangan menyalin
+        /// trik "set Active lalu kembalikan" di pemanggil baru.
+        /// </summary>
+        public async Task<List<string>> UkurKekuranganAsync()
+        {
+            var kekurangan = (await ValidateCoreAsync(paksaLengkap: true)).ToList();
+
+            // Alamat warga diperiksa form saat menyimpan aktif, tetapi validator
+            // inti tidak mewajibkan Dusun. Tanpa baris ini draft yang alamatnya
+            // kosong bisa diterbitkan lewat menu status, melewati aturan form.
+            // Surat instansi/kematian memakai warga dummy, dan template/rekening
+            // tidak memakai alamat warga, jadi ketiganya dikecualikan.
+            if (Warga != null &&
+                string.IsNullOrWhiteSpace(Warga.Dusun) &&
+                NamaJenis is not (SuratConstants.INSTANSI
+                    or SuratConstants.KEMATIAN
+                    or SuratConstants.TEMPLATE_SURAT
+                    or SuratConstants.REKENING_KORAN))
+            {
+                kekurangan.Add("Dusun/Jalan tidak boleh kosong.");
+            }
+
+            return kekurangan;
+        }
+
+        private async Task<IEnumerable<string>> ValidateCoreAsync(bool paksaLengkap = false)
+        {
+            if (_wargaRepository == null || _desaRepository == null)
+            {
+                _logger?.LogWarning("Repository dependencies are null. Skipping full validation.");
+                var basicErrors = new List<string>();
+
+                if (string.IsNullOrWhiteSpace(NomorSurat))
+                    basicErrors.Add("Nomor surat wajib diisi.");
+
+                if (TanggalSurat == default)
+                    basicErrors.Add("Tanggal surat wajib diisi.");
+
+                return basicErrors;
+            }
+
+            var validator = new SuratDataValidator(this, _logger, _wargaRepository, _desaRepository);
+            return await validator.ValidateAsync(paksaLengkap);
         }
 
         public static bool IsValidNamaJenis(string namaJenis)
@@ -703,11 +760,6 @@ public bool isForInstansi
                     errors.Add("NIK wajib diisi untuk surat instansi");
                 }
                 return errors.Count == 0;
-            }
-
-            if (!IsForInstansi && string.IsNullOrWhiteSpace(NIK))
-            {
-                errors.Add("NIK tidak boleh kosong");
             }
 
             // Validasi standar untuk warga biasa

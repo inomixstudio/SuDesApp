@@ -43,13 +43,33 @@ namespace SuDesApp.Wpf.ViewModels
         public string Status
         {
             get => _status;
-            set => SetProperty(ref _status, value);
+            set
+            {
+                if (SetProperty(ref _status, value))
+                {
+                    OnPropertyChanged(nameof(Dibatalkan));
+                    OnPropertyChanged(nameof(BisaDiubah));
+                    OnPropertyChanged(nameof(BisaDicetak));
+                }
+            }
         }
         public string StatusDisplay
         {
             get => _statusDisplay;
             set => SetProperty(ref _statusDisplay, value);
         }
+
+        /// <summary>Surat yang sudah dibatalkan bersifat final: tidak bisa diedit/dipratinjau.</summary>
+        public bool Dibatalkan => string.Equals(Status, "Cancelled", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Dipakai tombol baris dan menu klik-kanan untuk mematikan aksi yang mustahil.</summary>
+        public bool BisaDiubah => !Dibatalkan;
+
+        /// <summary>
+        /// Surat yang dibatalkan tidak dicetak. Ekspor arsip tetap tersedia,
+        /// jadi tombol ekspor tidak memakai properti ini.
+        /// </summary>
+        public bool BisaDicetak => !Dibatalkan;
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
         public SuratData ?OriginalSuratData { get; set; }
