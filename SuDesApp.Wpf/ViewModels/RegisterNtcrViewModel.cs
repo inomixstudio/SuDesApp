@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -96,7 +95,18 @@ namespace SuDesApp.Wpf.ViewModels
                 new FilterItem { DisplayName = DisplayNameSemuaNtcr, FilterValue = GroupNtcrFilterValue }
             };
 
-            var displayNames = await _unitOfWork.JenisSuratRepository.GetJenisSuratDisplayNamesAsync();
+            Dictionary<string, string> displayNames;
+            try
+            {
+                displayNames = await _unitOfWork.JenisSuratRepository.GetJenisSuratDisplayNamesAsync();
+            }
+            catch (Exception ex)
+            {
+                // Gagal membaca label tidak boleh membuat filter jatuh ke "semua
+                // jenis surat" — register ini tetap harus hanya menampilkan NTCR.
+                _logger.LogWarning(ex, "Gagal memuat label blanko NTCR; memakai grup semua blanko");
+                return items;
+            }
 
             foreach (var blanko in NtcrKatalog.Semua)
             {
@@ -124,44 +134,27 @@ namespace SuDesApp.Wpf.ViewModels
             }
 
             var ntcr = surat.Ntcr;
-            row.CalonIstriDisplay = string.IsNullOrWhiteSpace(ntcr?.NamaIstri) ? "-" : ntcr!.NamaIstri;
-            row.AlamatIstriDisplay = BuildAlamatIstri(ntcr);
-            row.TujuanDisplay = BuildTujuan(ntcr);
+            row.CalonIstriDisplay = NtcrDisplayFormatter.CalonIstri(ntcr);
+            row.AlamatIstriDisplay = NtcrDisplayFormatter.AlamatIstri(ntcr);
+            row.TujuanDisplay = NtcrDisplayFormatter.Tujuan(ntcr);
+        }
+
+        private static readonly string[] HeaderEksporNtcr = { "Calon Istri", "Alamat Calon Istri", "Tujuan" };
+
+        protected override IReadOnlyList<string> ExportExtraHeaders => HeaderEksporNtcr;
+
+        protected override IReadOnlyList<string> ExportExtraValues(SuratData surat)
+        {
+            var ntcr = surat.Ntcr;
+            return new[]
+            {
+                NtcrDisplayFormatter.CalonIstri(ntcr),
+                NtcrDisplayFormatter.AlamatIstri(ntcr),
+                NtcrDisplayFormatter.Tujuan(ntcr)
+            };
         }
 
         protected override object CreateRegisterForReturn() =>
             _navigation.BukaHalaman().GetRequiredService<RegisterNtcrViewModel>();
-
-        private static string BuildAlamatIstri(NtcrData? ntcr)
-        {
-            if (ntcr == null) return "-";
-
-            var parts = new[] { ntcr.AlamatIstri, ntcr.KecamatanIstri, ntcr.KabupatenIstri }
-                .Where(p => !string.IsNullOrWhiteSpace(p));
-
-            return parts.Any() ? string.Join(", ", parts!) : "-";
-        }
-
-        private static string BuildTujuan(NtcrData? ntcr)
-        {
-            if (ntcr == null) return "-";
-
-            // N8: desa/kelurahan tempat akan melangsungkan akad nikah (numpang nikah).
-            var numpang = new[] { ntcr.DesaNumpang, ntcr.KecamatanNumpang, ntcr.KabupatenNumpang }
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .ToList();
-            if (numpang.Any())
-            {
-                return string.Join(", ", numpang);
-            }
-
-            // N2/N3: KUA/PPN tujuan surat.
-            if (!string.IsNullOrWhiteSpace(ntcr.TujuanKua)) return ntcr.TujuanKua!;
-
-            // N3: Pengadilan Agama yang menetapkan isbat.
-            if (!string.IsNullOrWhiteSpace(ntcr.PengadilanAgama)) return ntcr.PengadilanAgama!;
-
-            return "-";
-        }
     }
 }

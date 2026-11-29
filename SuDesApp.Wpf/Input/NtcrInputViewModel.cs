@@ -76,6 +76,13 @@ namespace SuDesApp.Wpf.Input
                     OnPropertyChanged(nameof(IsN8));
                     OnPropertyChanged(nameof(ButuhDataOrangTua));
                     OnPropertyChanged(nameof(ButuhPejabatDesa));
+                    OnPropertyChanged(nameof(LabelNikIstri));
+                    OnPropertyChanged(nameof(LabelNamaIstri));
+                    OnPropertyChanged(nameof(LabelTempatLahirIstri));
+                    OnPropertyChanged(nameof(LabelTanggalLahirIstri));
+                    OnPropertyChanged(nameof(LabelAgamaIstri));
+                    OnPropertyChanged(nameof(LabelPekerjaanIstri));
+                    OnPropertyChanged(nameof(LabelAlamatIstri));
                     _ = IsiNomorSuratOtomatisAsync();
                 }
             }
@@ -102,9 +109,18 @@ namespace SuDesApp.Wpf.Input
 
         /// <summary>
         /// N8 hanya mencetak identitas pokok calon istri (nama, tempat/tanggal lahir,
-        /// alamat), sehingga NIK/agama/pekerjaan/status kawin tidak diwajibkan.
+        /// alamat); N3 sengaja boleh kosong seluruhnya sebagai template isbat. Karena
+        /// itu NIK/agama/pekerjaan tidak diwajibkan pada kedua blanko tersebut.
         /// </summary>
-        public bool ButuhIdentitasIstriLengkap => !IsN8;
+        public bool ButuhIdentitasIstriLengkap => !IsN8 && !IsN3;
+
+        public string LabelNikIstri => ButuhIdentitasIstriLengkap ? "NIK *" : "NIK";
+        public string LabelNamaIstri => IsN3 ? "Nama" : "Nama *";
+        public string LabelTempatLahirIstri => IsN3 ? "Tempat Lahir" : "Tempat Lahir *";
+        public string LabelTanggalLahirIstri => IsN3 ? "Tgl. Lahir" : "Tgl. Lahir *";
+        public string LabelAgamaIstri => ButuhIdentitasIstriLengkap ? "Agama *" : "Agama";
+        public string LabelPekerjaanIstri => ButuhIdentitasIstriLengkap ? "Pekerjaan *" : "Pekerjaan";
+        public string LabelAlamatIstri => IsN8 ? "Alamat *" : "Alamat";
 
         /// <summary>N2 &amp; N3 sama-sama surat permohonan kepada KUA/PPN LN.</summary>
         public bool IsSuratPermohonanKua => IsN2 || IsN3;
@@ -376,6 +392,49 @@ namespace SuDesApp.Wpf.Input
             return Task.CompletedTask;
         }
 
+        /// <summary>
+        /// Bentuk NtcrData dari isian form. Dipakai bersama oleh simpan dan validasi
+        /// supaya keduanya menilai data yang persis sama.
+        /// </summary>
+        private NtcrData BangunNtcr(int idCalonIstri = 0, NtcrData? sumber = null) => new()
+        {
+            ID_CalonIstri = idCalonIstri,
+            NikIstri = NikIstri.Trim(),
+            NamaIstri = NamaIstri.Trim(),
+            TempatLahirIstri = TempatLahirIstri.Trim(),
+            TanggalLahirIstri = ParseTanggalLahirToDbFormat(TanggalLahirIstri),
+            KewarganegaraanIstri = string.IsNullOrWhiteSpace(KewarganegaraanIstri) ? "WNI" : KewarganegaraanIstri.Trim(),
+            AgamaIstri = AgamaIstri.Trim(),
+            PekerjaanIstri = PekerjaanIstri.Trim(),
+            AlamatIstri = AlamatIstri.Trim(),
+            StatusPerkawinanIstri = StatusPerkawinanIstri.Trim(),
+            PihakDiterangkanN1 = PihakDiterangkanN1,
+            TujuanKua = TujuanKua.Trim(),
+            HariTanggalJamAkad = HariTanggalJamAkad.Trim(),
+            TempatAkad = TempatAkad.Trim(),
+            TanggalPenetapanIsbat = TanggalPenetapanIsbat.Trim(),
+            PengadilanAgama = PengadilanAgama.Trim(),
+            // Tidak punya kontrol di form; bawa nilai lama agar suntingan tidak menghapusnya.
+            LampiranTambahan = sumber?.LampiranTambahan,
+            TanggalDiterima = TanggalDiterima.Trim(),
+            PihakAnakIzinOrtu = PihakAnakIzinOrtu,
+            PihakMeninggal = PihakMeninggal,
+            TanggalMeninggal = TanggalMeninggal.Trim(),
+            TempatMeninggal = TempatMeninggal.Trim(),
+            DesaNumpang = DesaNumpang.Trim(),
+            KecamatanNumpang = KecamatanNumpang.Trim(),
+            KabupatenNumpang = KabupatenNumpang.Trim(),
+            KecamatanIstri = KecamatanIstri.Trim(),
+            KabupatenIstri = KabupatenIstri.Trim(),
+            // Warisan skema lama — dibawa apa adanya agar surat lama tidak kehilangan data.
+            KeteranganTemuan = KeteranganTemuan.Trim(),
+            TujuanSurat = TujuanSurat.Trim(),
+            AyahCalonSuami = AyahCalonSuami?.Clone() ?? new NtcrOrangTua(),
+            IbuCalonSuami = IbuCalonSuami?.Clone() ?? new NtcrOrangTua(),
+            AyahCalonIstri = AyahCalonIstri?.Clone() ?? new NtcrOrangTua(),
+            IbuCalonIstri = IbuCalonIstri?.Clone() ?? new NtcrOrangTua()
+        };
+
         protected override async Task CollectSpecificDataAsync(SuratData? suratData)
         {
             if (suratData == null) return;
@@ -384,42 +443,8 @@ namespace SuDesApp.Wpf.Input
             suratData.Keperluan = NtcrKatalog.Keperluan(NamaJenis);
             suratData.PejabatPenandatangan = IsKadesSelected ? "Kepala Desa" : "Sekretaris Desa";
 
-            var ntcr = suratData.Ntcr ??= new NtcrData();
-            ntcr.NikIstri = NikIstri.Trim();
-            ntcr.NamaIstri = NamaIstri.Trim();
-            ntcr.TempatLahirIstri = TempatLahirIstri.Trim();
-            ntcr.TanggalLahirIstri = ParseTanggalLahirToDbFormat(TanggalLahirIstri);
-            ntcr.KewarganegaraanIstri = string.IsNullOrWhiteSpace(KewarganegaraanIstri) ? "WNI" : KewarganegaraanIstri.Trim();
-            ntcr.AgamaIstri = AgamaIstri.Trim();
-            ntcr.PekerjaanIstri = PekerjaanIstri.Trim();
-            ntcr.AlamatIstri = AlamatIstri.Trim();
-            ntcr.StatusPerkawinanIstri = StatusPerkawinanIstri.Trim();
-
-            ntcr.PihakDiterangkanN1 = PihakDiterangkanN1;
-            ntcr.TujuanKua = TujuanKua.Trim();
-            ntcr.HariTanggalJamAkad = HariTanggalJamAkad.Trim();
-            ntcr.TempatAkad = TempatAkad.Trim();
-            ntcr.TanggalPenetapanIsbat = TanggalPenetapanIsbat.Trim();
-            ntcr.PengadilanAgama = PengadilanAgama.Trim();
-            ntcr.TanggalDiterima = TanggalDiterima.Trim();
-            ntcr.PihakAnakIzinOrtu = PihakAnakIzinOrtu;
-            ntcr.PihakMeninggal = PihakMeninggal;
-            ntcr.TanggalMeninggal = TanggalMeninggal.Trim();
-            ntcr.TempatMeninggal = TempatMeninggal.Trim();
-            ntcr.DesaNumpang = DesaNumpang.Trim();
-            ntcr.KecamatanNumpang = KecamatanNumpang.Trim();
-            ntcr.KabupatenNumpang = KabupatenNumpang.Trim();
-            ntcr.KecamatanIstri = KecamatanIstri.Trim();
-            ntcr.KabupatenIstri = KabupatenIstri.Trim();
-
-            // Warisan skema lama — dibawa apa adanya agar surat lama tidak kehilangan data.
-            ntcr.KeteranganTemuan = KeteranganTemuan.Trim();
-            ntcr.TujuanSurat = TujuanSurat.Trim();
-
-            ntcr.AyahCalonSuami?.CopyFrom(AyahCalonSuami);
-            ntcr.IbuCalonSuami?.CopyFrom(IbuCalonSuami);
-            ntcr.AyahCalonIstri?.CopyFrom(AyahCalonIstri);
-            ntcr.IbuCalonIstri?.CopyFrom(IbuCalonIstri);
+            var ntcrLama = suratData.Ntcr;
+            suratData.Ntcr = BangunNtcr(ntcrLama?.ID_CalonIstri ?? 0, ntcrLama);
 
             if (suratData.Warga != null)
             {
@@ -444,118 +469,13 @@ namespace SuDesApp.Wpf.Input
                 TujuanKua = $"Kecamatan {Kecamatan.Trim()}";
             }
 
-            // NIK calon istri tidak tercetak pada surat numpang nikah (N8), jadi hanya
-            // diwajibkan saat blanko N1–N6 yang memang memuat kolom NIK.
-            if (ButuhIdentitasIstriLengkap)
-            {
-                if (string.IsNullOrWhiteSpace(NikIstri))
-                {
-                    errors.Add("NIK calon istri tidak boleh kosong");
-                }
-                else if (!Validator.ValidateNik(NikIstri.Trim(), out var nikIstriError))
-                {
-                    errors.Add($"NIK calon istri: {nikIstriError}");
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(NamaIstri))
-            {
-                errors.Add("Nama calon istri tidak boleh kosong");
-            }
-
-            if (string.IsNullOrWhiteSpace(TempatLahirIstri))
-            {
-                errors.Add("Tempat lahir calon istri tidak boleh kosong");
-            }
-
-            if (string.IsNullOrWhiteSpace(TanggalLahirIstri))
-            {
-                errors.Add("Tanggal lahir calon istri tidak boleh kosong");
-            }
-
-            if (ButuhIdentitasIstriLengkap)
-            {
-                if (string.IsNullOrWhiteSpace(AgamaIstri) ||
-                    !ValidAgamaOptions.Contains(AgamaIstri.Trim(), StringComparer.OrdinalIgnoreCase))
-                {
-                    errors.Add("Agama calon istri harus dipilih dari daftar yang tersedia");
-                }
-
-                if (string.IsNullOrWhiteSpace(PekerjaanIstri))
-                {
-                    errors.Add("Pekerjaan calon istri tidak boleh kosong");
-                }
-            }
-
             if (string.IsNullOrWhiteSpace(StatusPerkawinan) ||
                 !ValidStatusPerkawinanOptions.Contains(StatusPerkawinan.Trim(), StringComparer.OrdinalIgnoreCase))
             {
                 errors.Add("Status Perkawinan calon suami harus dipilih dari daftar yang tersedia");
             }
 
-            // N1 — Surat Pengantar Nikah: identitas orang tua pihak yang diterangkan.
-            if (IsN1)
-            {
-                var (ayah, ibu, sebutan) = PihakDiterangkan();
-                if (string.IsNullOrWhiteSpace(ayah.Nama)) errors.Add($"Nama ayah {sebutan} tidak boleh kosong (blanko N1)");
-                if (string.IsNullOrWhiteSpace(ibu.Nama)) errors.Add($"Nama ibu {sebutan} tidak boleh kosong (blanko N1)");
-            }
-
-            // N2 — Permohonan Kehendak Nikah.
-            if (IsN2)
-            {
-                if (string.IsNullOrWhiteSpace(TujuanKua)) errors.Add("KUA/PPN tujuan surat tidak boleh kosong (blanko N2)");
-                if (string.IsNullOrWhiteSpace(HariTanggalJamAkad)) errors.Add("Hari/tanggal/jam akad nikah tidak boleh kosong (blanko N2)");
-                if (string.IsNullOrWhiteSpace(TempatAkad)) errors.Add("Tempat akad nikah tidak boleh kosong (blanko N2)");
-            }
-
-            // N3 — Permohonan Pencatatan Isbat. Sengaja longgar, senada dengan
-            // SuratDataValidator: jarang dipakai dan biasanya diketik tangan di KUA,
-            // semua isian boleh dikosongkan sehingga blanko tercetak sebagai template
-            // (titik-titik) untuk diisi manual.
-
-            // N5 — Surat Izin Orang Tua: ayah & ibu/wali anak yang diberi izin.
-            if (IsN5)
-            {
-                var (ayah, ibu, sebutan) = PasanganAnak();
-                if (string.IsNullOrWhiteSpace(ayah.Nama)) errors.Add($"Nama ayah/wali {sebutan} tidak boleh kosong (blanko N5)");
-                if (string.IsNullOrWhiteSpace(ibu.Nama)) errors.Add($"Nama ibu/wali {sebutan} tidak boleh kosong (blanko N5)");
-            }
-
-            // N6 — Surat Keterangan Kematian Suami/Istri.
-            if (IsN6)
-            {
-                if (string.IsNullOrWhiteSpace(TanggalMeninggal)) errors.Add("Tanggal meninggal dunia tidak boleh kosong (blanko N6)");
-                if (string.IsNullOrWhiteSpace(TempatMeninggal)) errors.Add("Tempat meninggal dunia tidak boleh kosong (blanko N6)");
-            }
-
-            // N8 — Surat Keterangan Numpang Nikah: tujuan numpang nikah wajib diisi
-            // karena itulah inti suratnya.
-            if (IsN8)
-            {
-                if (string.IsNullOrWhiteSpace(DesaNumpang)) errors.Add("Desa/kelurahan tempat numpang nikah tidak boleh kosong (blanko N8)");
-                if (string.IsNullOrWhiteSpace(KecamatanNumpang)) errors.Add("Kecamatan tempat numpang nikah tidak boleh kosong (blanko N8)");
-                if (string.IsNullOrWhiteSpace(KabupatenNumpang)) errors.Add("Kabupaten/kota tempat numpang nikah tidak boleh kosong (blanko N8)");
-                if (string.IsNullOrWhiteSpace(AlamatIstri)) errors.Add("Alamat calon istri tidak boleh kosong (blanko N8)");
-            }
-        }
-
-        /// <summary>Orang tua dari pihak yang diterangkan pada blanko N1.</summary>
-        public (NtcrOrangTua Ayah, NtcrOrangTua Ibu, string Sebutan) PihakDiterangkan()
-        {
-            bool istri = string.Equals(PihakDiterangkanN1, "Istri", StringComparison.OrdinalIgnoreCase);
-            return istri
-                ? (AyahCalonIstri, IbuCalonIstri, "calon istri")
-                : (AyahCalonSuami, IbuCalonSuami, "calon suami");
-        }
-
-        /// <summary>Orang tua dari anak yang diberi izin pada blanko N5.</summary>
-        public (NtcrOrangTua Ayah, NtcrOrangTua Ibu, string Sebutan) PasanganAnak()
-        {
-            bool istri = string.Equals(PihakAnakIzinOrtu, "Istri", StringComparison.OrdinalIgnoreCase);
-            return istri
-                ? (AyahCalonIstri, IbuCalonIstri, "calon istri")
-                : (AyahCalonSuami, IbuCalonSuami, "calon suami");
+            errors.AddRange(NtcrValidationPolicy.Validate(NamaJenis, BangunNtcr()));
         }
 
         private IEnumerable<NtcrOrangTua> SemuaOrangTua()

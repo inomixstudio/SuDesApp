@@ -235,7 +235,7 @@ namespace SuDesApp.Wpf.ViewModels
             // ViewModel bertahan + view cache + DibukaAsync. NavigationService tidak
             // boleh membangun halamannya sendiri — VM baru berarti form kosong.
             _navigation.MintaBukaPengaturanSurat += bagian => _ = ShowSettingsAsync(bagian);
-            ShowRegisterCommand = new AsyncRelayCommand(ShowRegisterSuratAsync);
+            ShowRegisterCommand = new AsyncRelayCommand(() => ShowRegisterSuratAsync());
             ShowSettingsCommand = new AsyncRelayCommand(() => ShowSettingsAsync());
             ShowFormulirCommand = new AsyncRelayCommand(ShowFormulirAsync);
             ShowAboutCommand = new AsyncRelayCommand(ShowAboutAsync);

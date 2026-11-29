@@ -51,7 +51,7 @@ namespace SuDesApp.Wpf.Views
         /// perbandingan status ini yang butuh kode karena Tag tidak bisa
         /// dibandingkan langsung dengan DataContext baris.
         /// </summary>
-        private static void AturMenuUntukBaris(ListBoxItem row, SuratDisplayModel model)
+        internal static void AturMenuUntukBaris(ListBoxItem row, SuratDisplayModel model)
         {
             if (row.ContextMenu is not { } menu) return;
 

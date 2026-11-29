@@ -301,11 +301,16 @@ SELECT
     w.ID_Warga, w.NIK, w.Nama, w.TempatLahir, w.TanggalLahir,
     w.JenisKelamin, w.Agama, w.StatusPerkawinan, w.Pekerjaan,
     w.Dusun, w.RT, w.RW, w.Desa, w.Kecamatan, w.Kabupaten, w.Pendidikan, w.Kewarganegaraan,
-    i.NamaInstansi, i.AlamatInstansi, i.PimpinanInstansi, i.NomorSkIzinUsaha, i.NikPimpinan
+    i.NamaInstansi, i.AlamatInstansi, i.PimpinanInstansi, i.NomorSkIzinUsaha, i.NikPimpinan,
+    n.ID_CalonIstri, n.NikIstri, n.NamaIstri, n.TempatLahirIstri, n.TanggalLahirIstri,
+    n.AgamaIstri, n.PekerjaanIstri, n.AlamatIstri,
+    n.NamaAyahCalonSuami, n.NamaIbuCalonSuami, n.NamaAyahCalonIstri, n.NamaIbuCalonIstri,
+    n.StatusPerkawinanIstri, n.KeteranganTemuan, n.TujuanSurat, n.DetailJson
 FROM Surat s
 INNER JOIN JenisSurat js ON s.ID_Jenis = js.ID_Jenis
 LEFT JOIN Warga w ON s.ID_Warga = w.ID_Warga
 LEFT JOIN Instansi i ON s.ID_Surat = i.ID_Surat
+LEFT JOIN NTCR n ON n.ID_Surat = s.ID_Surat
 {WhereClause} ORDER BY {OrderBy} {Direction} LIMIT @Take OFFSET @Skip;
 
 -- GetFilteredSuratCount
@@ -313,6 +318,7 @@ SELECT COUNT(*) FROM Surat s
 INNER JOIN JenisSurat js ON s.ID_Jenis = js.ID_Jenis
 LEFT JOIN Warga w ON s.ID_Warga = w.ID_Warga
 LEFT JOIN Instansi i ON s.ID_Surat = i.ID_Surat
+LEFT JOIN NTCR n ON n.ID_Surat = s.ID_Surat
 {WhereClause};
 
 -- GetFilteredSuratStatusCounts
@@ -320,6 +326,7 @@ SELECT s.Status AS Status, COUNT(*) AS Jumlah FROM Surat s
 INNER JOIN JenisSurat js ON s.ID_Jenis = js.ID_Jenis
 LEFT JOIN Warga w ON s.ID_Warga = w.ID_Warga
 LEFT JOIN Instansi i ON s.ID_Surat = i.ID_Surat
+LEFT JOIN NTCR n ON n.ID_Surat = s.ID_Surat
 {WhereClause}
 GROUP BY s.Status;
 

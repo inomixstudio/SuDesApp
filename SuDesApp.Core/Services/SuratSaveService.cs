@@ -132,14 +132,25 @@ namespace SuDesApp.Services
         /// Dipakai NtcrPaketService agar seluruh blanko atomik; nomor dibuat sistem
         /// bila kosong (paritas insert biasa).
         /// </summary>
-        public Task<int> SimpanDalamTransaksiAsync(
+        public async Task<int> SimpanDalamTransaksiAsync(
             SuratData suratData,
             IDbTransaction transaction,
             CancellationToken cancellationToken = default)
         {
             if (suratData == null) throw new ArgumentNullException(nameof(suratData));
             JagaDariBacaSaja();
-            return _unitOfWork.SuratRepository.AddSuratAsync(suratData, transaction, cancellationToken);
+
+            // Paket mencetak seluruh blanko sebagai surat aktif. Ukur kelengkapan
+            // dengan validator Core yang sama sebelum INSERT, supaya paket tidak
+            // menyimpan blanko yang sebenarnya belum lengkap lalu gagal di PDF.
+            var kekurangan = await suratData.UkurKekuranganAsync();
+            if (kekurangan.Count > 0)
+            {
+                throw new ValidationException(
+                    $"Blanko {suratData.NamaJenis} belum lengkap: {string.Join("; ", kekurangan)}");
+            }
+
+            return await _unitOfWork.SuratRepository.AddSuratAsync(suratData, transaction, cancellationToken);
         }
 
         /// <summary>

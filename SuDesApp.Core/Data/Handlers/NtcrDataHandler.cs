@@ -5,7 +5,6 @@ using SuDesApp.Configuration;
 using SuDesApp.Data.Repositories;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
-using System.Text.Json;
 
 namespace SuDesApp.Data.Handlers
 {
@@ -116,7 +115,7 @@ namespace SuDesApp.Data.Handlers
                     StatusPerkawinanIstri = ntcr.StatusPerkawinanIstri,
                     KeteranganTemuan = ntcr.KeteranganTemuan,
                     TujuanSurat = ntcr.TujuanSurat,
-                    DetailJson = SerializeDetail(ntcr)
+                    DetailJson = NtcrDetailJson.Serialize(ntcr)
                 }, transaction);
 
                 await _cacheService.RemoveAsync<SuratData>(CacheKeys.Surat(idSurat));
@@ -194,7 +193,11 @@ namespace SuDesApp.Data.Handlers
                 suratData.Ntcr.StatusPerkawinanIstri = row.StatusPerkawinanIstri;
                 suratData.Ntcr.KeteranganTemuan = row.KeteranganTemuan;
                 suratData.Ntcr.TujuanSurat = row.TujuanSurat;
-                ApplyDetail(suratData.Ntcr, row.DetailJson!);
+                if (!NtcrDetailJson.TryApply(suratData.Ntcr, row.DetailJson, out var detailError))
+                {
+                    _logger.LogWarning("DetailJson NTCR tidak dapat dibaca untuk ID_Surat={ID_Surat}: {Error}",
+                        suratData.ID_Surat, detailError);
+                }
 
                 _logger.LogDebug("Successfully loaded {NamaJenis} data for ID_Surat={ID_Surat}", _namaJenis, suratData.ID_Surat);
             }
@@ -223,108 +226,6 @@ namespace SuDesApp.Data.Handlers
             public string ?KeteranganTemuan { get; set; }
             public string ?TujuanSurat { get; set; }
             public string ?DetailJson { get; set; }
-        }
-
-        /// <summary>
-        /// Kolom khusus tiap blanko (N1..N6, N8) dan identitas orang tua — disimpan
-        /// sebagai satu kolom JSON agar penambahan field baru berikutnya tidak
-        /// menambah puluhan kolom database.
-        /// </summary>
-        private sealed class NtcrDetail
-        {
-            public string ?KewarganegaraanIstri { get; set; }
-            public string ?PihakDiterangkanN1 { get; set; }
-            public string ?TujuanKua { get; set; }
-            public string ?HariTanggalJamAkad { get; set; }
-            public string ?TempatAkad { get; set; }
-            public string ?TanggalPenetapanIsbat { get; set; }
-            public string ?PengadilanAgama { get; set; }
-            public string ?LampiranTambahan { get; set; }
-            public string ?TanggalDiterima { get; set; }
-            public string ?PihakAnakIzinOrtu { get; set; }
-            public string ?PihakMeninggal { get; set; }
-            public string ?TanggalMeninggal { get; set; }
-            public string ?TempatMeninggal { get; set; }
-            public string ?DesaNumpang { get; set; }
-            public string ?KecamatanNumpang { get; set; }
-            public string ?KabupatenNumpang { get; set; }
-            public string ?KecamatanIstri { get; set; }
-            public string ?KabupatenIstri { get; set; }
-            public NtcrOrangTua ?AyahCalonSuami { get; set; }
-            public NtcrOrangTua ?IbuCalonSuami { get; set; }
-            public NtcrOrangTua ?AyahCalonIstri { get; set; }
-            public NtcrOrangTua ?IbuCalonIstri { get; set; }
-        }
-
-        private static string SerializeDetail(NtcrData ntcr)
-        {
-            if (ntcr == null) return null!;
-
-            var detail = new NtcrDetail
-            {
-                KewarganegaraanIstri = ntcr.KewarganegaraanIstri,
-                PihakDiterangkanN1 = ntcr.PihakDiterangkanN1,
-                TujuanKua = ntcr.TujuanKua,
-                HariTanggalJamAkad = ntcr.HariTanggalJamAkad,
-                TempatAkad = ntcr.TempatAkad,
-                TanggalPenetapanIsbat = ntcr.TanggalPenetapanIsbat,
-                PengadilanAgama = ntcr.PengadilanAgama,
-                LampiranTambahan = ntcr.LampiranTambahan,
-                TanggalDiterima = ntcr.TanggalDiterima,
-                PihakAnakIzinOrtu = ntcr.PihakAnakIzinOrtu,
-                PihakMeninggal = ntcr.PihakMeninggal,
-                TanggalMeninggal = ntcr.TanggalMeninggal,
-                TempatMeninggal = ntcr.TempatMeninggal,
-                DesaNumpang = ntcr.DesaNumpang,
-                KecamatanNumpang = ntcr.KecamatanNumpang,
-                KabupatenNumpang = ntcr.KabupatenNumpang,
-                KecamatanIstri = ntcr.KecamatanIstri,
-                KabupatenIstri = ntcr.KabupatenIstri,
-                AyahCalonSuami = ntcr.AyahCalonSuami?.Clone(),
-                IbuCalonSuami = ntcr.IbuCalonSuami?.Clone(),
-                AyahCalonIstri = ntcr.AyahCalonIstri?.Clone(),
-                IbuCalonIstri = ntcr.IbuCalonIstri?.Clone()!
-            };
-
-            return JsonSerializer.Serialize(detail);
-        }
-
-        private void ApplyDetail(NtcrData ntcr, string detailJson)
-        {
-            if (ntcr == null || string.IsNullOrWhiteSpace(detailJson)) return;
-
-            try
-            {
-                var detail = JsonSerializer.Deserialize<NtcrDetail>(detailJson);
-                if (detail == null) return;
-
-                ntcr.KewarganegaraanIstri = detail.KewarganegaraanIstri ?? ntcr.KewarganegaraanIstri;
-                ntcr.PihakDiterangkanN1 = detail.PihakDiterangkanN1 ?? ntcr.PihakDiterangkanN1;
-                ntcr.TujuanKua = detail.TujuanKua;
-                ntcr.HariTanggalJamAkad = detail.HariTanggalJamAkad;
-                ntcr.TempatAkad = detail.TempatAkad;
-                ntcr.TanggalPenetapanIsbat = detail.TanggalPenetapanIsbat;
-                ntcr.PengadilanAgama = detail.PengadilanAgama;
-                ntcr.LampiranTambahan = detail.LampiranTambahan;
-                ntcr.TanggalDiterima = detail.TanggalDiterima;
-                ntcr.PihakAnakIzinOrtu = detail.PihakAnakIzinOrtu ?? ntcr.PihakAnakIzinOrtu;
-                ntcr.PihakMeninggal = detail.PihakMeninggal ?? ntcr.PihakMeninggal;
-                ntcr.TanggalMeninggal = detail.TanggalMeninggal;
-                ntcr.TempatMeninggal = detail.TempatMeninggal;
-                ntcr.DesaNumpang = detail.DesaNumpang;
-                ntcr.KecamatanNumpang = detail.KecamatanNumpang;
-                ntcr.KabupatenNumpang = detail.KabupatenNumpang;
-                ntcr.KecamatanIstri = detail.KecamatanIstri;
-                ntcr.KabupatenIstri = detail.KabupatenIstri;
-                (ntcr.AyahCalonSuami ??= new NtcrOrangTua()).CopyFrom(detail.AyahCalonSuami ?? new NtcrOrangTua());
-                (ntcr.IbuCalonSuami ??= new NtcrOrangTua()).CopyFrom(detail.IbuCalonSuami ?? new NtcrOrangTua());
-                (ntcr.AyahCalonIstri ??= new NtcrOrangTua()).CopyFrom(detail.AyahCalonIstri ?? new NtcrOrangTua());
-                (ntcr.IbuCalonIstri ??= new NtcrOrangTua()).CopyFrom(detail.IbuCalonIstri ?? new NtcrOrangTua());
-            }
-            catch (JsonException ex)
-            {
-                _logger.LogWarning(ex, "DetailJson NTCR tidak dapat dibaca untuk ID_Surat={ID_Surat}", ntcr.ID_CalonIstri);
-            }
         }
 
         /// <summary>

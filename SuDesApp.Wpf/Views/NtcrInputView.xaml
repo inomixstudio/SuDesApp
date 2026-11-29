@@ -247,13 +247,13 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="NIK *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding LabelNikIstri}" Style="{StaticResource FormLabel}"/>
                         <TextBox Grid.Row="0" Grid.Column="1" Style="{StaticResource FormField}"
                                  Name="NikIstri" LostFocus="OnNikIstriLostFocus"
                                  Text="{Binding NikIstri, UpdateSourceTrigger=PropertyChanged}"
                                  MaxLength="16" ToolTip="NIK calon mempelai wanita (16 digit angka)"/>
 
-                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Nama *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding LabelNamaIstri}" Style="{StaticResource FormLabel}"/>
                         <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource FormField}"
                                  Text="{Binding NamaIstri, UpdateSourceTrigger=PropertyChanged}"
                                  CharacterCasing="Upper"/>
@@ -264,11 +264,11 @@
                                  CharacterCasing="Upper"
                                  ToolTip="Nama ayah calon mempelai wanita — tercetak sebagai Binti pada blanko N4"/>
 
-                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Tempat Lahir *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="{Binding LabelTempatLahirIstri}" Style="{StaticResource FormLabel}"/>
                         <TextBox Grid.Row="3" Grid.Column="1" Style="{StaticResource FormField}"
                                  Text="{Binding TempatLahirIstri, UpdateSourceTrigger=PropertyChanged}"/>
 
-                        <TextBlock Grid.Row="4" Grid.Column="0" Text="Tgl. Lahir *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="4" Grid.Column="0" Text="{Binding LabelTanggalLahirIstri}" Style="{StaticResource FormLabel}"/>
                         <TextBox Grid.Row="4" Grid.Column="1" Style="{StaticResource FormField}"
                                  Text="{Binding TanggalLahirIstri, UpdateSourceTrigger=LostFocus}"
                                  ToolTip="Format: DD-MM-YYYY" u:TanggalIsianOtomatis.Aktif="True" />
@@ -278,7 +278,7 @@
                                   ItemsSource="{Binding KewarganegaraanOptions}"
                                   SelectedItem="{Binding KewarganegaraanIstri, UpdateSourceTrigger=PropertyChanged}"/>
 
-                        <TextBlock Grid.Row="6" Grid.Column="0" Text="Agama *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="6" Grid.Column="0" Text="{Binding LabelAgamaIstri}" Style="{StaticResource FormLabel}"/>
                         <ComboBox Grid.Row="6" Grid.Column="1" Style="{StaticResource FormCombo}"
                                   ItemsSource="{Binding AgamaOptions}"
                                   SelectedItem="{Binding AgamaIstri, UpdateSourceTrigger=PropertyChanged}"/>
@@ -289,11 +289,11 @@
                                   SelectedItem="{Binding StatusPerkawinanIstri, UpdateSourceTrigger=PropertyChanged}"
                                   ToolTip="Status perkawinan calon mempelai wanita (tercetak pada blanko N1 bila wanita yang diterangkan)"/>
 
-                        <TextBlock Grid.Row="8" Grid.Column="0" Text="Pekerjaan *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="8" Grid.Column="0" Text="{Binding LabelPekerjaanIstri}" Style="{StaticResource FormLabel}"/>
                         <TextBox Grid.Row="8" Grid.Column="1" Style="{StaticResource FormField}"
                                  Text="{Binding PekerjaanIstri, UpdateSourceTrigger=PropertyChanged}"/>
 
-                        <TextBlock Grid.Row="9" Grid.Column="0" Text="Alamat *" Style="{StaticResource FormLabel}"/>
+                        <TextBlock Grid.Row="9" Grid.Column="0" Text="{Binding LabelAlamatIstri}" Style="{StaticResource FormLabel}"/>
                         <TextBox Grid.Row="9" Grid.Column="1" Style="{StaticResource FormField}"
                                  Text="{Binding AlamatIstri, UpdateSourceTrigger=PropertyChanged}"
                                  AcceptsReturn="True" TextWrapping="Wrap" Height="48"

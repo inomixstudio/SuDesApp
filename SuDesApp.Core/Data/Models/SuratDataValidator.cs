@@ -195,142 +195,17 @@ namespace SuDesApp.Data.Models
             }
         }
 
-        // VALIDASI NTCR (blanko N1-N6 + surat numpang nikah N8)
+        // VALIDASI NTCR (blanko N1-N6 + surat numpang nikah N8) — satu aturan
+        // dengan form WPF lewat NtcrValidationPolicy.
         private void ValidateNtcr(List<string> errors)
         {
-            var ntcr = _suratData.Ntcr;
-            if (ntcr == null)
+            if (_suratData.Ntcr == null)
             {
                 errors.Add("Data calon mempelai tidak boleh kosong untuk formulir NTCR.");
                 return;
             }
 
-            string jenis = _suratData.NamaJenis?.ToUpperInvariant() ?? string.Empty;
-
-            // N3 (permohonan pencatatan isbat) jarang dipakai dan biasanya diketik tangan
-            // di KUA: validasinya sengaja longgar — semua isian boleh dikosongkan dan
-            // blanko dicetak seperti template (titik-titik) untuk diisi manual.
-            if (jenis == SuratConstants.NTCR_N3)
-            {
-                return;
-            }
-
-            // Calon istri (pihak kedua) wajib terisi di seluruh blanko NTCR
-            if (string.IsNullOrWhiteSpace(ntcr.NamaIstri))
-            {
-                errors.Add("Nama calon istri wajib diisi.");
-            }
-
-            // NIK calon istri tidak tercetak pada surat numpang nikah (N8), jadi hanya
-            // diwajibkan pada blanko Kepdirjen N1–N6.
-            if (jenis != SuratConstants.NTCR_N8 &&
-                (string.IsNullOrWhiteSpace(ntcr.NikIstri) ||
-                 ntcr.NikIstri.Trim().Length != 16 ||
-                 !ntcr.NikIstri.Trim().All(char.IsDigit)))
-            {
-                errors.Add("NIK calon istri harus 16 digit angka.");
-            }
-
-            // N1 — Surat Pengantar Nikah: orang tua pihak yang diterangkan wajib terisi
-            if (jenis == SuratConstants.NTCR_N1)
-            {
-                var (ayah, ibu, sebutan) = PihakDiterangkanN1(ntcr);
-                if (string.IsNullOrWhiteSpace(ayah.Nama))
-                {
-                    errors.Add($"Nama ayah {sebutan} wajib diisi (blanko N1).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ibu.Nama))
-                {
-                    errors.Add($"Nama ibu {sebutan} wajib diisi (blanko N1).");
-                }
-            }
-
-            // N2 — Permohonan Kehendak Nikah: rencana akad & KUA tujuan wajib terisi
-            if (jenis == SuratConstants.NTCR_N2)
-            {
-                if (string.IsNullOrWhiteSpace(ntcr.TujuanKua))
-                {
-                    errors.Add("KUA/PPN tujuan surat wajib diisi (blanko N2).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ntcr.HariTanggalJamAkad))
-                {
-                    errors.Add("Hari/tanggal/jam akad nikah wajib diisi (blanko N2).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ntcr.TempatAkad))
-                {
-                    errors.Add("Tempat akad nikah wajib diisi (blanko N2).");
-                }
-            }
-
-            // N5 — Surat Izin Orang Tua: ayah & ibu (pihak anak) wajib terisi
-            if (jenis == SuratConstants.NTCR_N5)
-            {
-                var (ayah, ibu, sebutan) = PihakAnakN5(ntcr);
-                if (string.IsNullOrWhiteSpace(ayah.Nama))
-                {
-                    errors.Add($"Nama ayah/wali {sebutan} wajib diisi (blanko N5).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ibu.Nama))
-                {
-                    errors.Add($"Nama ibu/wali {sebutan} wajib diisi (blanko N5).");
-                }
-            }
-
-            // N6 — Surat Keterangan Kematian Suami/Istri
-            if (jenis == SuratConstants.NTCR_N6)
-            {
-                if (string.IsNullOrWhiteSpace(ntcr.TanggalMeninggal))
-                {
-                    errors.Add("Tanggal meninggal dunia wajib diisi (blanko N6).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ntcr.TempatMeninggal))
-                {
-                    errors.Add("Tempat meninggal dunia wajib diisi (blanko N6).");
-                }
-            }
-
-            // N8 — Surat Keterangan Numpang Nikah: tujuan numpang nikah wajib jelas,
-            // karena itulah inti suratnya (calon istri wajib terisi di atas).
-            if (jenis == SuratConstants.NTCR_N8)
-            {
-                if (string.IsNullOrWhiteSpace(ntcr.DesaNumpang))
-                {
-                    errors.Add("Desa/kelurahan tempat numpang nikah wajib diisi (N8).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ntcr.KecamatanNumpang))
-                {
-                    errors.Add("Kecamatan tempat numpang nikah wajib diisi (N8).");
-                }
-
-                if (string.IsNullOrWhiteSpace(ntcr.KabupatenNumpang))
-                {
-                    errors.Add("Kabupaten/kota tempat numpang nikah wajib diisi (N8).");
-                }
-            }
-        }
-
-        /// <summary>Pasangan orang tua dari pihak yang diterangkan pada blanko N1 (bawaan objek kosong bila belum diisi).</summary>
-        private static (NtcrOrangTua Ayah, NtcrOrangTua Ibu, string Sebutan) PihakDiterangkanN1(NtcrData ntcr)
-        {
-            bool istri = string.Equals(ntcr.PihakDiterangkanN1, "Istri", StringComparison.OrdinalIgnoreCase);
-            return istri
-                ? (ntcr.AyahCalonIstri ?? new NtcrOrangTua(), ntcr.IbuCalonIstri ?? new NtcrOrangTua(), "calon istri")
-                : (ntcr.AyahCalonSuami ?? new NtcrOrangTua(), ntcr.IbuCalonSuami ?? new NtcrOrangTua(), "calon suami");
-        }
-
-        /// <summary>Pasangan orang tua dari anak yang diberi izin pada blanko N5 (bawaan objek kosong bila belum diisi).</summary>
-        private static (NtcrOrangTua Ayah, NtcrOrangTua Ibu, string Sebutan) PihakAnakN5(NtcrData ntcr)
-        {
-            bool istri = string.Equals(ntcr.PihakAnakIzinOrtu, "Istri", StringComparison.OrdinalIgnoreCase);
-            return istri
-                ? (ntcr.AyahCalonIstri ?? new NtcrOrangTua(), ntcr.IbuCalonIstri ?? new NtcrOrangTua(), "calon istri")
-                : (ntcr.AyahCalonSuami ?? new NtcrOrangTua(), ntcr.IbuCalonSuami ?? new NtcrOrangTua(), "calon suami");
+            errors.AddRange(NtcrValidationPolicy.Validate(_suratData.NamaJenis, _suratData.Ntcr));
         }
 
         private void ValidateInstansi(List<string> errors)

@@ -20,25 +20,6 @@ namespace SuDesApp.Data.Repositories
     public partial class SuratRepository : ISuratRepository, ISuratInsertion
     {
 
-        private class NtcrRegisterRow
-        {
-            public int ID_CalonIstri { get; set; }
-            public string? NikIstri { get; set; }
-            public string? NamaIstri { get; set; }
-            public string? TempatLahirIstri { get; set; }
-            public string? TanggalLahirIstri { get; set; }
-            public string? AgamaIstri { get; set; }
-            public string? PekerjaanIstri { get; set; }
-            public string? AlamatIstri { get; set; }
-            public string? NamaAyahCalonSuami { get; set; }
-            public string? NamaIbuCalonSuami { get; set; }
-            public string? NamaAyahCalonIstri { get; set; }
-            public string? NamaIbuCalonIstri { get; set; }
-            public string? StatusPerkawinanIstri { get; set; }
-            public string? KeteranganTemuan { get; set; }
-            public string? TujuanSurat { get; set; }
-        }
-
         public async Task<int> CountAsync(FilterConditions filters, CancellationToken cancellationToken = default)
         {
             string cacheKey = $"Surat_Count_{filters.JenisSurat ?? "null"}_{filters.Tahun ?? "null"}_{filters.Status ?? "null"}_{filters.SearchText ?? "null"}_Ex_{string.Join(",", filters.ExcludeJenisNames ?? new List<string>())}";

@@ -117,7 +117,21 @@ namespace SuDesApp.Services
                 return daftar;
             });
 
-            string berkasPdf = await TulisBerkasAsync(tersimpan, master.Keterangan, cancellationToken);
+            string berkasPdf;
+            try
+            {
+                berkasPdf = await TulisBerkasAsync(tersimpan, master.Keterangan, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                // Transaksi sudah commit. Jangan biarkan pesan generik mendorong
+                // pengguna menekan Simpan lagi dan membuat surat dobel.
+                string nomor = string.Join(", ", tersimpan.Select(s => s.NomorSurat));
+                throw new InvalidOperationException(
+                    $"Paket NTCR sudah tersimpan (nomor: {nomor}), tetapi berkas PDF gabungan gagal dibuat. " +
+                    "Jangan simpan ulang paket ini; buka surat yang sudah ada di Register NTCR lalu cetak dari sana.",
+                    ex);
+            }
 
             _logger.LogInformation("Paket NTCR {Blanko} tersimpan (nomor: {Nomor}); berkas {Berkas}.",
                 string.Join(", ", tersimpan.Select(s => NtcrKatalog.Kode(s.NamaJenis))),

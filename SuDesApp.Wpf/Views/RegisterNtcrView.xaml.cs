@@ -37,6 +37,7 @@ namespace SuDesApp.Wpf.Views
                 if (row?.DataContext is SuratDisplayModel model)
                 {
                     vm.SelectedSurat = model;
+                    RegisterSuratView.AturMenuUntukBaris(row, model);
                 }
             }
         }

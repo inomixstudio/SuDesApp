@@ -168,11 +168,9 @@ namespace SuDesApp.GeneratorPdf
                         column.Item().PaddingVertical(8);
                     });
 
-                    // Tabel. Kolom "Calon Mempelai" hanya dicetak pada buku register NTCR:
-                    // pada register surat desa umum, semua barisnya bukan blanko NTCR
-                    // sehingga kolom itu selalu berisi "-" (halaman Register Surat pun
-                    // sudah lama tidak menampilkannya) — ruangnya lebih berguna untuk
-                    // kolom identitas surat.
+                    // Tabel. Kolom pasangan NTCR (calon istri, alamat, tujuan) hanya
+                    // dicetak pada buku register NTCR; register surat desa umum tidak
+                    // punya baris NTCR sehingga kolom itu akan selalu "-".
                     page.Content().PaddingVertical(10).AlignCenter().Table(table =>
                     {
                         table.ColumnsDefinition(columns =>
@@ -189,7 +187,9 @@ namespace SuDesApp.GeneratorPdf
 
                             if (isRegisterNtcr)
                             {
-                                columns.RelativeColumn(1.8f); // Calon Mempelai (khas blanko NTCR)
+                                columns.RelativeColumn(1.8f); // Calon Istri (khas blanko NTCR)
+                                columns.RelativeColumn(2.6f); // Alamat calon istri
+                                columns.RelativeColumn(2.2f); // Tujuan surat
                             }
                         });
 
@@ -207,7 +207,9 @@ namespace SuDesApp.GeneratorPdf
 
                             if (isRegisterNtcr)
                             {
-                                header.Cell().Element(TableCellStyle).PaddingVertical(5).Text("Calon Mempelai").AlignCenter().Bold();
+                                header.Cell().Element(TableCellStyle).PaddingVertical(5).Text("Calon Istri").AlignCenter().Bold();
+                                header.Cell().Element(TableCellStyle).PaddingVertical(5).Text("Alamat Calon Istri").AlignCenter().Bold();
+                                header.Cell().Element(TableCellStyle).PaddingVertical(5).Text("Tujuan").AlignCenter().Bold();
                             }
                         });
 
@@ -284,9 +286,9 @@ namespace SuDesApp.GeneratorPdf
                                 ? $"Akan menikah dengan {surat.Ntcr.NamaIstri}"
                                 : (surat.Keperluan ?? "-");
 
-                            string namaPasangan = surat.Ntcr != null && !string.IsNullOrWhiteSpace(surat.Ntcr.NamaIstri)
-                                ? surat.Ntcr.NamaIstri
-                                : "-";
+                            string namaPasangan = NtcrDisplayFormatter.CalonIstri(surat.Ntcr);
+                            string alamatIstri = NtcrDisplayFormatter.AlamatIstri(surat.Ntcr);
+                            string tujuanNtcr = NtcrDisplayFormatter.Tujuan(surat.Ntcr);
 
                             string jenisSuratDisplay = surat.NamaJenis?.ToUpperInvariant() switch
                             {
@@ -325,6 +327,8 @@ namespace SuDesApp.GeneratorPdf
                             if (isRegisterNtcr)
                             {
                                 table.Cell().Element(TableCellStyle).AlignLeft().Text(namaPasangan);
+                                table.Cell().Element(TableCellStyle).AlignLeft().Text(alamatIstri);
+                                table.Cell().Element(TableCellStyle).AlignLeft().Text(tujuanNtcr);
                             }
 
                             noUrut++;
@@ -335,7 +339,7 @@ namespace SuDesApp.GeneratorPdf
                         // perpindahan halamannya sama seperti baris lainnya.
                         if (!string.IsNullOrWhiteSpace(keteranganTextBox))
                         {
-                            table.Cell().ColumnSpan((uint)(isRegisterNtcr ? 10 : 9)).Element(TableCellStyle)
+                            table.Cell().ColumnSpan((uint)(isRegisterNtcr ? 12 : 9)).Element(TableCellStyle)
                                 .Text(teks =>
                                 {
                                     teks.Span("Keterangan Tambahan: ").Bold();

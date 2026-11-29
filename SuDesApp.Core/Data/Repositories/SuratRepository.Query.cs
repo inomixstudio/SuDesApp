@@ -115,10 +115,12 @@ namespace SuDesApp.Data.Repositories
                             };
                         }
 
-                        // MAP NTCR DATA (N1-N4) bila jenis surat termasuk NTCR
+                        // MAP NTCR DATA bila jenis surat termasuk NTCR. DetailJson
+                        // ikut diproyeksikan query register supaya tujuan/alamat
+                        // tidak lagi hilang sampai baris diedit satu per satu.
                         if (IsNtcrJenis(surat.NamaJenis))
                         {
-                            await AttachNtcrDataAsync(surat, cancellationToken);
+                            surat.Ntcr = MapNtcr(row);
                         }
 
                         results.Add(surat);
@@ -317,7 +319,9 @@ namespace SuDesApp.Data.Repositories
                 // isiannya (nama penerima, NIK, keperluan, isi surat) pada kolom itu,
                 // sehingga surat template tetap dapat ditemukan lewat nama/NIK walau
                 // kolom warga-nya hanya baris penanda milik aplikasi.
-                conditions.Add("(s.NomorSurat LIKE @SearchText OR s.Keperluan LIKE @SearchText OR w.Nama LIKE @SearchText OR i.NamaInstansi LIKE @SearchText OR w.NIK LIKE @SearchText OR s.AdditionalData LIKE @SearchText)");
+                // Kolom NTCR ikut dicari supaya placeholder register (nama istri,
+                // alamat, tujuan) benar-benar dapat ditemukan dari kotak pencarian.
+                conditions.Add("(s.NomorSurat LIKE @SearchText OR s.Keperluan LIKE @SearchText OR w.Nama LIKE @SearchText OR i.NamaInstansi LIKE @SearchText OR w.NIK LIKE @SearchText OR s.AdditionalData LIKE @SearchText OR n.NamaIstri LIKE @SearchText OR n.NikIstri LIKE @SearchText OR n.AlamatIstri LIKE @SearchText OR n.DetailJson LIKE @SearchText OR n.TujuanSurat LIKE @SearchText)");
                 parameters.Add("SearchText", searchText);
             }
 
@@ -330,81 +334,39 @@ namespace SuDesApp.Data.Repositories
         private static bool IsNtcrJenis(string? namaJenis) => SuratConstants.IsNtcr(namaJenis!);
 
         /// <summary>
-        /// Melengkapi data pasangan NTCR untuk baris register (Ntcr tidak ikut query dasar).
-        /// Database lama yang belum punya kolom baru otomatis jatuh ke seleksi kolom dasar.
+        /// Proyeksikan kolom NTCR yang sudah ikut di query register menjadi model
+        /// lengkap. DetailJson diproses dengan parser yang sama dengan handler.
         /// </summary>
-        private async Task AttachNtcrDataAsync(SuratData surat, CancellationToken cancellationToken)
+        private NtcrData MapNtcr(dynamic row)
         {
-            try
+            var ntcr = new NtcrData
             {
-                var row = await _connection.QueryFirstOrDefaultAsync<NtcrRegisterRow>(
-                    @"SELECT ID_CalonIstri, NikIstri, NamaIstri, TempatLahirIstri, TanggalLahirIstri,
-                             AgamaIstri, PekerjaanIstri, AlamatIstri,
-                             NamaAyahCalonSuami, NamaIbuCalonSuami,
-                             NamaAyahCalonIstri, NamaIbuCalonIstri,
-                             StatusPerkawinanIstri, KeteranganTemuan, TujuanSurat
-                      FROM NTCR WHERE ID_Surat = @ID_Surat",
-                    new { surat.ID_Surat });
-                if (row == null) return;
+                ID_CalonIstri = SafeGetInt(row.ID_CalonIstri),
+                NikIstri = SafeGetString(row.NikIstri),
+                NamaIstri = SafeGetString(row.NamaIstri),
+                TempatLahirIstri = SafeGetString(row.TempatLahirIstri),
+                TanggalLahirIstri = SafeGetString(row.TanggalLahirIstri),
+                AgamaIstri = SafeGetString(row.AgamaIstri),
+                PekerjaanIstri = SafeGetString(row.PekerjaanIstri),
+                AlamatIstri = SafeGetString(row.AlamatIstri),
+                NamaAyahCalonSuami = SafeGetString(row.NamaAyahCalonSuami),
+                NamaIbuCalonSuami = SafeGetString(row.NamaIbuCalonSuami),
+                NamaAyahCalonIstri = SafeGetString(row.NamaAyahCalonIstri),
+                NamaIbuCalonIstri = SafeGetString(row.NamaIbuCalonIstri),
+                StatusPerkawinanIstri = SafeGetString(row.StatusPerkawinanIstri),
+                KeteranganTemuan = SafeGetString(row.KeteranganTemuan),
+                TujuanSurat = SafeGetString(row.TujuanSurat)
+            };
 
-                surat.Ntcr = new NtcrData
-                {
-                    ID_CalonIstri = row.ID_CalonIstri,
-                    NikIstri = row.NikIstri,
-                    NamaIstri = row.NamaIstri,
-                    TempatLahirIstri = row.TempatLahirIstri,
-                    TanggalLahirIstri = row.TanggalLahirIstri,
-                    AgamaIstri = row.AgamaIstri,
-                    PekerjaanIstri = row.PekerjaanIstri,
-                    AlamatIstri = row.AlamatIstri,
-                    NamaAyahCalonSuami = row.NamaAyahCalonSuami,
-                    NamaIbuCalonSuami = row.NamaIbuCalonSuami,
-                    NamaAyahCalonIstri = row.NamaAyahCalonIstri,
-                    NamaIbuCalonIstri = row.NamaIbuCalonIstri,
-                    StatusPerkawinanIstri = row.StatusPerkawinanIstri,
-                    KeteranganTemuan = row.KeteranganTemuan,
-                    TujuanSurat = row.TujuanSurat
-                };
-            }
-            catch (SqliteException)
+            string? detailJson = HasProperty(row, "DetailJson") ? SafeGetString(row.DetailJson) : null;
+            if (!NtcrDetailJson.TryApply(ntcr, detailJson, out var detailError))
             {
-                // Database lama sebelum kolom StatusPerkawinanIstri/KeteranganTemuan/TujuanSurat.
-                try
-                {
-                    var row = await _connection.QueryFirstOrDefaultAsync<NtcrRegisterRow>(
-                        @"SELECT ID_CalonIstri, NikIstri, NamaIstri, TempatLahirIstri, TanggalLahirIstri,
-                                 AgamaIstri, PekerjaanIstri, AlamatIstri,
-                                 NamaAyahCalonSuami, NamaIbuCalonSuami,
-                                 NamaAyahCalonIstri, NamaIbuCalonIstri
-                          FROM NTCR WHERE ID_Surat = @ID_Surat",
-                        new { surat.ID_Surat });
-                    if (row == null) return;
+                int idSurat = SafeGetInt(row.ID_Surat);
+                _logger.LogWarning("DetailJson NTCR tidak dapat dibaca untuk ID_Surat={ID}: {Error}",
+                    idSurat, detailError);
+            }
 
-                    surat.Ntcr = new NtcrData
-                    {
-                        ID_CalonIstri = row.ID_CalonIstri,
-                        NikIstri = row.NikIstri,
-                        NamaIstri = row.NamaIstri,
-                        TempatLahirIstri = row.TempatLahirIstri,
-                        TanggalLahirIstri = row.TanggalLahirIstri,
-                        AgamaIstri = row.AgamaIstri,
-                        PekerjaanIstri = row.PekerjaanIstri,
-                        AlamatIstri = row.AlamatIstri,
-                        NamaAyahCalonSuami = row.NamaAyahCalonSuami,
-                        NamaIbuCalonSuami = row.NamaIbuCalonSuami,
-                        NamaAyahCalonIstri = row.NamaAyahCalonIstri,
-                        NamaIbuCalonIstri = row.NamaIbuCalonIstri!
-                    };
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Gagal memuat data NTCR (kolom dasar) untuk ID_Surat={ID}", surat.ID_Surat);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Gagal memuat data NTCR untuk ID_Surat={ID}", surat.ID_Surat);
-            }
+            return ntcr;
         }
 
     }
