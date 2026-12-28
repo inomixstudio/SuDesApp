@@ -330,10 +330,13 @@ namespace SuDesApp.Wpf.ViewModels
         // Rentang tanggal filter diketik sebagai teks dd-mm-yyyy (bukan pemilih
         // tanggal); hasil bacaan terakhir yang sah disimpan terpisah supaya
         // penyaringan tidak memakai teks yang masih setengah diketik.
-        private string _tanggalMulai = TanggalIsian.KeTeks(DateTime.Now.AddDays(-30));
-        private string _tanggalSelesai = TanggalIsian.KeTeks(DateTime.Now);
-        private DateTime? _tanggalMulaiSah = DateTime.Now.AddDays(-30);
-        private DateTime? _tanggalSelesaiSah = DateTime.Now;
+        // Kosong selama filter tanggal mati: rentang yang terlihat tetapi tidak
+        // dipakai membuat orang mengira daftar sudah tersaring 30 hari. Saat
+        // filter dinyalakan, rentang bawaan 30 hari baru diisi dan diterapkan.
+        private string _tanggalMulai = string.Empty;
+        private string _tanggalSelesai = string.Empty;
+        private DateTime? _tanggalMulaiSah;
+        private DateTime? _tanggalSelesaiSah;
 
         public string TanggalMulai
         {

@@ -862,9 +862,7 @@ public sealed class CetakContohSuratTests : IDisposable
     public async Task DaftarHadirBanyakPesertaMemecahHalamanDanBlokTandaTanganUtuh()
     {
         var config = BuatConfig();
-        var gen = new DaftarHadirGenerator(config,
-            new FileService(NullLogger<FileService>.Instance),
-            NullLogger<DaftarHadirGenerator>.Instance);
+        var gen = new DaftarHadirGenerator(config, NullLogger<DaftarHadirGenerator>.Instance);
 
         var data = new DaftarHadirData
         {
@@ -931,6 +929,58 @@ public sealed class CetakContohSuratTests : IDisposable
             // Semua peserta tercetak: tidak ada baris yang hilang saat memecah halaman.
             for (int i = 1; i <= 40; i++) PastikanTercetak(semua.ToString(), "PESERTA " + i);
         }
+    }
+
+    /// <summary>
+    /// Daftar Hadir dengan seluruh kolom dan sepuluh baris (jumlah bawaan grid)
+    /// harus tetap satu halaman lanskap. Dulu baris kesepuluh mendorong blok tanda
+    /// tangan ke halaman kedua yang hanya berisi tanda tangan.
+    /// </summary>
+    [Fact]
+    public async Task DaftarHadirSepuluhBarisDanSepuluhKolomLanskapTetapSatuHalaman()
+    {
+        var config = BuatConfig();
+        var gen = new DaftarHadirGenerator(config, NullLogger<DaftarHadirGenerator>.Instance);
+
+        var data = new DaftarHadirData
+        {
+            Judul = "DAFTAR HADIR",
+            HariTanggal = DaftarHadirData.HariTanggalIndo(new DateTime(2026, 11, 29)),
+            TanggalCetak = new DateTime(2026, 11, 29),
+            Pukul = "09.00 WIB s/d Selesai",
+            Tempat = "Aula Kantor Desa Sukamaju",
+            Desa = DesaContoh(),
+            TampilkanNo = true,
+            TampilkanNama = true,
+            TampilkanJenisKelamin = true,
+            TampilkanJabatan = true,
+            TampilkanTandaTangan = true,
+            TampilkanNip = true,
+            TampilkanNik = true,
+            TampilkanNoHp = true,
+            TampilkanAlamat = true,
+            TampilkanKeterangan = true,
+            Peserta = Enumerable.Range(1, 10).Select(i => new DaftarHadirPeserta
+            {
+                Nama = "Peserta " + i,
+                Jabatan = "Anggota",
+                Nip = "198001012005011001",
+                Nik = "3216010101800001",
+                NoHp = "081234567890",
+                Alamat = "Kp. Sukamaju",
+                Keterangan = "Hadir",
+            }).ToList(),
+        };
+
+        using var penampung = new MemoryStream();
+        gen.GeneratePdf(penampung, data);
+
+        await using var dokumen = await Document.LoadAsync(penampung.ToArray());
+        Assert.Single(dokumen.PageSizes);
+        Assert.Equal(935.43, dokumen.PageSizes[0].Width, 1);   // F4 lanskap
+        Assert.Equal(609.45, dokumen.PageSizes[0].Height, 1);
+        string teks = await dokumen.GetTextAsync(0);
+        PastikanTercetak(teks, "Peserta 10", "Sukamaju,", "KEPALA DESA SUKAMAJU", "H. AHMAD SURYANA");
     }
 
     /// <summary>

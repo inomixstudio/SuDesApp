@@ -151,16 +151,24 @@ namespace SuDesApp.Wpf.ViewModels
             {
                 if (AdaGalatDiToolbar) return _pesanGalat;
                 if (AdaPesanCadangan) return _pesanCadangan;
-                if (AdaPeringatanSumber) return _peringatanSumber;
+                if (PerluPeringatanSumber) return _peringatanSumber;
                 return _pesanStatus;
             }
         }
 
+        /// <summary>
+        /// Peringatan sumber hanya perlu berdiri sendiri bila kartu peringatan
+        /// sertifikat tidak sedang tampil. Teks sertifikat sudah menyebut jalur
+        /// HTTP tanpa enkripsi, jadi menampilkan keduanya hanya mengulang pesan
+        /// yang sama dan memakan tinggi layar.
+        /// </summary>
+        private bool PerluPeringatanSumber => AdaPeringatanSumber && !AdaPesanSertifikat;
+
         /// <summary>Benar bila pesan bilah menandai masalah (merah) — bukan info netral.</summary>
         public bool PesanBilahAdalahGalat => AdaGalatDiToolbar;
 
-        /// <summary>Benar bila pesan bilah peringatan (kuning) — cadangan/sertifikat.</summary>
-        public bool PesanBilahAdalahPeringatan => !PesanBilahAdalahGalat && (AdaPesanCadangan || AdaPeringatanSumber);
+        /// <summary>Benar bila pesan bilah peringatan (kuning) — cadangan/sumber.</summary>
+        public bool PesanBilahAdalahPeringatan => !PesanBilahAdalahGalat && (AdaPesanCadangan || PerluPeringatanSumber);
 
         /// <summary>Bilah pesan tampil hanya bila ada sesuatu untuk disampaikan.</summary>
         public bool AdaPesanBilah => PesanBilah.Length > 0;

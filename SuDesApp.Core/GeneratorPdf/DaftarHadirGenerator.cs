@@ -19,24 +19,14 @@ namespace SuDesApp.GeneratorPdf
     public class DaftarHadirGenerator
     {
         private readonly AppConfig _config;
-        private readonly FileService _fileService;
         private readonly ILogger<DaftarHadirGenerator> _logger;
-
-        static DaftarHadirGenerator()
-        {
-        }
 
         public DaftarHadirGenerator(
             AppConfig config,
-            FileService fileService,
             ILogger<DaftarHadirGenerator> logger)
         {
             _config = config ?? throw new ArgumentNullException(nameof(config));
-            _fileService = fileService ?? throw new ArgumentNullException(nameof(fileService));
             _logger = logger ?? NullLogger<DaftarHadirGenerator>.Instance;
-
-            // Generator ini tidak mewarisi SuratGeneratorBase: pastikan font buku
-            // (Times New Roman) sudah terdaftar juga bila ini PDF pertama sesi.
         }
 
         public void GeneratePdf(Stream outputStream, DaftarHadirData data)
@@ -56,7 +46,7 @@ namespace SuDesApp.GeneratorPdf
                 data.Judul,
                 data.Peserta?.Count ?? 0);
 
-            new DaftarHadirDocument(data, _config, _fileService).GeneratePdf(outputStream);
+            new DaftarHadirDocument(data, _config).GeneratePdf(outputStream);
         }
     }
 
@@ -72,30 +62,17 @@ namespace SuDesApp.GeneratorPdf
             return new PageSize(lebar, tinggi, Unit.Point);
         }
 
-        /// <summary>Ambang jumlah kolom yang membuat dokumen dialihkan ke landscape.</summary>
-        private const int AmbangLandscape = 7;
-
         /// <summary>Skala tiga baris judul kop saat landscape (ruang vertikalnya pendek).</summary>
         private const float SkalaJudulKopLandscape = 0.82f;
 
-        /// <summary>
-        /// Minimal jumlah baris tabel, sisanya diisi baris kosong untuk tanda tangan.
-        /// Sengaja tidak terlalu banyak agar blok tanda tangan Kepala Desa tetap
-        /// ikut pada halaman yang sama meski kolom yang dicetak banyak.
-        /// </summary>
-        private const int MinimalBarisPortrait = 10;
-        private const int MinimalBarisLandscape = 6;
-
         private readonly DaftarHadirData _data;
         private readonly AppConfig _config;
-        private readonly FileService _fileService;
         private readonly CultureInfo _culture = new("id-ID");
 
-        public DaftarHadirDocument(DaftarHadirData data, AppConfig config, FileService fileService)
+        public DaftarHadirDocument(DaftarHadirData data, AppConfig config)
         {
             _data = data;
             _config = config;
-            _fileService = fileService;
         }
 
         public DocumentMetadata GetMetadata() => DocumentMetadata.Default;
@@ -109,10 +86,10 @@ namespace SuDesApp.GeneratorPdf
                 _data.TampilkanAlamat, _data.TampilkanKeterangan, _data.TampilkanTandaTangan
             }.Count(aktif => aktif);
 
-        bool Landscape => JumlahKolomTerpilih >= AmbangLandscape;
+        bool Landscape => KebijakanDaftarHadir.GunakanLanskap(JumlahKolomTerpilih);
 
         /// <summary>Baris kosong penambah ruang tanda tangan, menyesuaikan orientasi.</summary>
-        int MinimalBaris => Landscape ? MinimalBarisLandscape : MinimalBarisPortrait;
+        int MinimalBaris => KebijakanDaftarHadir.BarisMinimum(JumlahKolomTerpilih);
 
         public void Compose(IDocumentContainer container)
         {
@@ -388,19 +365,19 @@ namespace SuDesApp.GeneratorPdf
             }
         }
 
-        static IContainer HeaderCell(IContainer container) => container
+        IContainer HeaderCell(IContainer container) => container
             .Border(1)
             .BorderColor(Colors.Black)
             .Background(Colors.Grey.Lighten4)
-            .PaddingVertical(4)
+            .PaddingVertical(Landscape ? 2 : 4)
             .PaddingHorizontal(4);
 
         IContainer BodyCell(IContainer container) => container
             .Border(1)
             .BorderColor(Colors.Black)
-            .PaddingVertical(4)
+            .PaddingVertical(Landscape ? 2 : 4)
             .PaddingHorizontal(4)
-            // Baris landscape sedikit lebih pendek agar tabel + footer tetap satu halaman.
+            // Padding landscape lebih ringkas agar tabel 10 baris + footer tetap satu halaman.
             .MinHeight(Landscape ? 24 : 28);
 
         /// <summary>
@@ -445,9 +422,6 @@ namespace SuDesApp.GeneratorPdf
                 });
             });
         }
-
-        /// <summary>Nama hari + tanggal dalam bahasa Indonesia, mis. "Senin, 17 September 2026".</summary>
-        string HariTanggalIndo(DateTime tanggal) => tanggal.ToString("dddd, d MMMM yyyy", _culture);
 
         string TanggalIndo(DateTime tanggal) => tanggal.ToString("d MMMM yyyy", _culture);
     }

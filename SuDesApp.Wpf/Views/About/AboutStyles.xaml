@@ -95,21 +95,30 @@
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 
-    <!-- Chip teknologi: hover menyala -->
+    <!-- Chip teknologi: hanya chip bertautan yang memberi isyarat klik/hover.
+         Chip komponen internal tetap datar supaya tidak tampak bisa dibuka. -->
     <Style x:Key="ChipTeknologi" TargetType="Border">
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="Padding" Value="12,7"/>
         <Setter Property="Margin" Value="0,0,10,10"/>
-        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Cursor" Value="Arrow"/>
         <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
         <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
+            <DataTrigger Binding="{Binding Bertautan}" Value="True">
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="ToolTip" Value="{Binding Url}"/>
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding Bertautan}" Value="True"/>
+                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
                 <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                 <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
                 <Setter Property="Effect" Value="{StaticResource BayanganLembut}"/>
-            </Trigger>
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 

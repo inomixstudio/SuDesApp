@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 
 namespace SuDesApp.Wpf.Services;
@@ -64,17 +65,59 @@ internal static class ThemeCatalog
         _ => Find(theme)?.AccessibilityName ?? GetDisplayName(theme)
     };
 
-    internal static Color GetSwatch(string theme) =>
-        Find(theme)?.Swatch ?? Themes[0].Swatch;
+    /// <summary>
+    /// Kuas titik swatch untuk pemilih tema. Semua tema diwakili warna aksennya
+    /// sendiri, KECUALI "Auto": ia tidak punya palet sendiri karena mengikuti
+    /// Windows, jadi diwakili dua warna — separuh terang, separuh gelap. Menjadi
+    /// warna tema lain (mis. biru Terang) membuat dua baris tampak identik dan
+    /// berbohong tentang apa yang dipilih.
+    /// </summary>
+    internal static Brush GetSwatchBrush(string theme)
+    {
+        if (Auto.Equals(theme, StringComparison.OrdinalIgnoreCase))
+        {
+            return SwatchOtomatis;
+        }
 
-    internal static bool IsValid(string? theme) => theme is not null &&
-        (Auto.Equals(theme, StringComparison.OrdinalIgnoreCase) ||
-         Themes.Any(item => item.Name.Equals(theme, StringComparison.OrdinalIgnoreCase)));
+        var kuas = new SolidColorBrush(Find(theme)?.Swatch ?? Themes[0].Swatch);
+        kuas.Freeze();
+        return kuas;
+    }
 
-    // Keep the previous ordinal resource lookup: config validation is
-    // case-insensitive, but noncanonical casing resolves to the Light resource.
+    private static readonly Brush SwatchOtomatis = BuatSwatchOtomatis();
+
+    /// <summary>Titik "Otomatis": dua warna keras (terang|gelap), bukan lereng
+    /// halus — tema ini memilih salah satunya mengikuti Windows.</summary>
+    private static Brush BuatSwatchOtomatis()
+    {
+        var terang = Color.FromRgb(0xF2, 0xF5, 0xF7);
+        var gelap = Color.FromRgb(0x14, 0x17, 0x1C);
+        var kuas = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(1, 1),
+        };
+        kuas.GradientStops.Add(new GradientStop(terang, 0d));
+        kuas.GradientStops.Add(new GradientStop(terang, 0.5d));
+        kuas.GradientStops.Add(new GradientStop(gelap, 0.5d));
+        kuas.GradientStops.Add(new GradientStop(gelap, 1d));
+        kuas.Freeze();
+        return kuas;
+    }
+
+    /// <summary>
+    /// Normalisasi nama tema dari preferensi atau input pengguna. Nama asing
+    /// jatuh ke <see cref="DefaultTheme"/>.
+    /// </summary>
+    internal static string Canonical(string? theme)
+    {
+        if (string.IsNullOrWhiteSpace(theme)) return DefaultTheme;
+        if (Auto.Equals(theme, StringComparison.OrdinalIgnoreCase)) return Auto;
+        return Find(theme)?.Name ?? DefaultTheme;
+    }
+
     internal static string ResourceName(string theme) => Find(theme)?.Name ?? Light;
 
     private static Definition? Find(string theme) =>
-        Array.Find(Themes, item => item.Name == theme);
+        Array.Find(Themes, item => item.Name.Equals(theme, StringComparison.OrdinalIgnoreCase));
 }

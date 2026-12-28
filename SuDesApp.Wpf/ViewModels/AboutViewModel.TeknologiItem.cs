@@ -32,6 +32,9 @@ namespace SuDesApp.Wpf.ViewModels
         public string Keterangan { get; }
         public string Url { get; }
 
+        /// <summary>Hanya chip bertautan yang boleh memberi isyarat klik/hover.</summary>
+        public bool Bertautan => !string.IsNullOrWhiteSpace(Url);
+
         /// <summary>Nama kelompok (mis. "Data &amp; dokumen") — judul chip saat ditampilkan.</summary>
         public string Grup { get; }
     }

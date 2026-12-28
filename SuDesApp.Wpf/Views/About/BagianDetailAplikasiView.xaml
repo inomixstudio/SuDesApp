@@ -20,15 +20,30 @@
     <!-- Root menegaskan ulang DataContext ke VM halaman: UserControl ini dirender
          lewat ContentControl Content="{Binding}" yang terikat ke AboutViewModel,
          tapi binding relatif dipakai supaya bekerja juga bila dirender mandiri. -->
-    <Grid DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=views:AboutView}}">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="16"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
-
+    <UniformGrid x:Name="KartuDetail"
+                 DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=views:AboutView}}">
+        <UniformGrid.Style>
+            <Style TargetType="UniformGrid">
+                <Setter Property="Columns" Value="2"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Sempit, RelativeSource={RelativeSource AncestorType=views:AboutView}}" Value="True">
+                        <Setter Property="Columns" Value="1"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </UniformGrid.Style>
         <!-- ===================== Identitas resmi ===================== -->
-        <Border Grid.Column="0" Style="{StaticResource AboutCard}">
+        <Border>
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource AboutCard}">
+                    <Setter Property="Margin" Value="0,0,8,0"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Sempit, RelativeSource={RelativeSource AncestorType=views:AboutView}}" Value="True">
+                            <Setter Property="Margin" Value="0,0,0,14"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                     <Border Style="{StaticResource AccentSectionBar}"/>
@@ -92,7 +107,17 @@
         </Border>
 
         <!-- ================== Instalasi di komputer ini ================== -->
-        <Border Grid.Column="2" Style="{StaticResource AboutCard}">
+        <Border>
+            <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource AboutCard}">
+                    <Setter Property="Margin" Value="8,0,0,0"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Sempit, RelativeSource={RelativeSource AncestorType=views:AboutView}}" Value="True">
+                            <Setter Property="Margin" Value="0"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                     <Border Style="{StaticResource AccentSectionBar}"/>
@@ -164,5 +189,5 @@
                 </Border>
             </StackPanel>
         </Border>
-    </Grid>
+    </UniformGrid>
 </UserControl>

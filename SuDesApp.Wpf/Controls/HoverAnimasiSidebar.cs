@@ -166,7 +166,10 @@ namespace SuDesApp.Wpf.Controls
 
             if (GetAnimasikanPill(elemen) && CariAnak<Border>(elemen, "AccentPill") is Border pill)
             {
-                Animasi(pill, UIElement.OpacityProperty, masuk ? 1d : 0d, durasi);
+                // Jangan padamkan pill menu yang sedang aktif hanya karena
+                // pointer keluar; status aktif dipegang PillAktif.
+                bool tetapAktif = !masuk && GetPillAktif(elemen) == true;
+                Animasi(pill, UIElement.OpacityProperty, masuk || tetapAktif ? 1d : 0d, durasi);
             }
         }
 

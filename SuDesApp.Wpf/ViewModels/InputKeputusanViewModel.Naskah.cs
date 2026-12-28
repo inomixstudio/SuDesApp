@@ -1,24 +1,21 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
-using SuDesApp.Utilities;
-using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
+using Microsoft.Extensions.Logging;
+using SuDesApp.GeneratorPdf;
+using SuDesApp.Wpf.Mvvm;
 
 namespace SuDesApp.Wpf.ViewModels
 {
     public partial class InputKeputusanViewModel : ObservableObject, IJudulHalaman
     {
+        /// <summary>Proyeksi halaman yang disunting ke model naskah untuk pratinjau/PDF.</summary>
+        private NaskahPerdes AmbilNaskah() => new()
+        {
+            Judul = Tentang,
+            Halaman = HalamanNaskah.Select(h => h.KeModel()).ToList()
+        };
+
         private void MuatNaskahAwal()
         {
             HalamanNaskah.Clear();
@@ -87,6 +84,7 @@ namespace SuDesApp.Wpf.ViewModels
         private void UpdateNaskahState()
         {
             OnPropertyChanged(nameof(HasNaskah));
+            OnPropertyChanged(nameof(NaskahMenjadiBerkasArsip));
             ((AsyncRelayCommand)PratinjauNaskahCommand).RaiseCanExecuteChanged();
             ((RelayCommand)HapusHalamanCommand).RaiseCanExecuteChanged();
             ((RelayCommand)NaikkanHalamanCommand).RaiseCanExecuteChanged();

@@ -66,7 +66,7 @@ namespace SuDesApp.Wpf.Input
         private readonly NavigationService _navigation;
         private readonly Func<string, string, PdfPreviewViewModel> _previewFactory;
         private readonly Dictionary<string, NtcrPaketBlanko> _petaBlanko = new(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, string> _nomorPerBlanko = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, (string Nomor, string Kode)> _nomorPerBlanko = new(StringComparer.OrdinalIgnoreCase);
 
         private bool _isBusy;
         private bool _sedangMenyusunPilihan;
@@ -229,11 +229,19 @@ namespace SuDesApp.Wpf.Input
             }
 
             var baris = new List<(string Kode, string Nomor)>(terpilih.Count);
+            var urutanTerakhirPerAwalan = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var namaJenis in terpilih)
             {
-                string nomor = await NomorBerikutnyaAsync(namaJenis, cancellationToken);
-                if (!string.IsNullOrWhiteSpace(nomor))
+                var berikutnya = await NomorBerikutnyaAsync(namaJenis, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(berikutnya.Nomor))
                 {
+                    string nomor = NomorRingkasan(
+                        _appConfig.GetSuratNumberFormat(namaJenis),
+                        berikutnya.Nomor,
+                        berikutnya.Kode,
+                        DateTime.Now.Year.ToString(),
+                        _appConfig.IsSharedNumbering(namaJenis),
+                        urutanTerakhirPerAwalan);
                     baris.Add((NtcrKatalog.Kode(namaJenis), nomor));
                 }
             }
@@ -247,8 +255,34 @@ namespace SuDesApp.Wpf.Input
                 : "Nomor otomatis per blanko: " + string.Join("  ·  ", baris.Select(b => $"{b.Kode} {b.Nomor}"));
         }
 
+        /// <summary>
+        /// Nomor pratinjau berikutnya dalam paket. Jenis yang berbagi deret mendapat
+        /// nomor berurutan meski seluruh kandidat repository dihitung sebelum ada
+        /// surat paket yang disimpan. Kunci mengikuti awalan aktif, seperti generator.
+        /// </summary>
+        internal static string NomorRingkasan(
+            string format,
+            string kandidat,
+            string kodeJenis,
+            string tahun,
+            bool shared,
+            IDictionary<string, int> urutanTerakhirPerAwalan)
+        {
+            if (!shared) return kandidat;
+
+            string awalan = PenomoranSuratService.AmbilAwalan(format);
+            int? urutanKandidat = PenomoranSuratService.UrutDariNomor(format, kandidat, tahun);
+            if (!urutanKandidat.HasValue) return kandidat;
+
+            int urutan = urutanTerakhirPerAwalan.TryGetValue(awalan, out int terakhir)
+                ? Math.Max(urutanKandidat.Value, terakhir + 1)
+                : urutanKandidat.Value;
+            urutanTerakhirPerAwalan[awalan] = urutan;
+            return PenomoranSuratService.SusunNomor(format, urutan, kodeJenis, tahun);
+        }
+
         /// <summary>Nomor surat berikutnya untuk satu jenis blanko (di-cache selama halaman terbuka).</summary>
-        private async Task<string> NomorBerikutnyaAsync(string namaJenis, CancellationToken cancellationToken)
+        private async Task<(string Nomor, string Kode)> NomorBerikutnyaAsync(string namaJenis, CancellationToken cancellationToken)
         {
             if (_nomorPerBlanko.TryGetValue(namaJenis, out var tersimpan))
                 return tersimpan;
@@ -256,16 +290,17 @@ namespace SuDesApp.Wpf.Input
             try
             {
                 var jenis = await _unitOfWork.JenisSuratRepository.GetJenisSuratByNamaAsync(namaJenis);
-                if (jenis == null) return string.Empty;
+                if (jenis == null) return (string.Empty, string.Empty);
 
                 string nomor = await _unitOfWork.JenisSuratRepository.GenerateNomorSuratAsync(jenis.KodeJenis!);
-                _nomorPerBlanko[namaJenis] = nomor ?? string.Empty;
-                return nomor ?? string.Empty;
+                var hasil = (nomor ?? string.Empty, jenis.KodeJenis ?? string.Empty);
+                _nomorPerBlanko[namaJenis] = hasil;
+                return hasil;
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Gagal menyiapkan nomor surat otomatis untuk {NamaJenis}", namaJenis);
-                return string.Empty;
+                return (string.Empty, string.Empty);
             }
         }
 

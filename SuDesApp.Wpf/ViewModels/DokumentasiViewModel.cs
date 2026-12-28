@@ -408,12 +408,6 @@ namespace SuDesApp.Wpf.ViewModels
 
         public string Subtitle => "Dokumen bawaan aplikasi — dasar regulasi, panduan, dan kebijakan";
 
-        /// <summary>
-        /// Identitas aplikasi pada statusbar halaman; disusun otomatis dari atribut
-        /// assembly sehingga selalu mengikuti versi terbaru tanpa perlu disunting.
-        /// </summary>
-        public string VersionFooter => IdentitasAplikasi.FooterVersi;
-
         public IReadOnlyList<KelompokDokumentasi> Kelompok { get; private set; }
 
         private string _teksCari = string.Empty;

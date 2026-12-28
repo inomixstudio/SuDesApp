@@ -65,8 +65,33 @@ namespace SuDesApp.Wpf.Services
         public bool IsRead
         {
             get => _isRead;
-            set => SetProperty(ref _isRead, value);
+            set
+            {
+                if (!SetProperty(ref _isRead, value)) return;
+
+                OnPropertyChanged(nameof(StatusAksesibel));
+                OnPropertyChanged(nameof(NamaAksesibel));
+            }
         }
+
+        /// <summary>Jenis notifikasi untuk diucapkan pembaca layar.</summary>
+        public string JenisAksesibel => Type switch
+        {
+            NotificationType.Success => "Berhasil",
+            NotificationType.Warning => "Peringatan",
+            NotificationType.Error => "Kesalahan",
+            _ => "Informasi"
+        };
+
+        /// <summary>Status baca untuk <c>AutomationProperties.ItemStatus</c>.</summary>
+        public string StatusAksesibel => IsRead ? "Sudah dibaca" : "Belum dibaca";
+
+        /// <summary>
+        /// Nama satu baris yang dibaca pembaca layar: jenis, judul, waktu, dan
+        /// status baca. Isi pesan tetap di <c>HelpText</c> agar tidak terlalu panjang.
+        /// </summary>
+        public string NamaAksesibel =>
+            $"{JenisAksesibel}, {Title}, {TimeDisplay}, {StatusAksesibel}";
 
         public string TimeDisplay
         {
@@ -108,12 +133,14 @@ namespace SuDesApp.Wpf.Services
             string title,
             string message,
             string? tujuanMenu = null,
-            IReadOnlyList<NotificationAction>? actions = null)
+            IReadOnlyList<NotificationAction>? actions = null,
+            DateTime? createdAt = null)
         {
             Type = type;
             Title = title;
             Message = message;
-            CreatedAt = DateTime.Now;
+            // Waktu asli dipertahankan saat riwayat dimuat ulang (bukan waktu buka aplikasi).
+            CreatedAt = createdAt ?? DateTime.Now;
             IsRead = false;
             TujuanMenu = tujuanMenu ?? string.Empty;
             Actions = actions ?? Array.Empty<NotificationAction>();
@@ -128,7 +155,11 @@ namespace SuDesApp.Wpf.Services
         }
 
         /// <summary>Segarkan tampilan waktu relatif (dipanggil timer layanan).</summary>
-        public void SegarkanWaktu() => OnPropertyChanged(nameof(TimeDisplay));
+        public void SegarkanWaktu()
+        {
+            OnPropertyChanged(nameof(TimeDisplay));
+            OnPropertyChanged(nameof(NamaAksesibel));
+        }
     }
 
     /// <summary>
@@ -138,17 +169,69 @@ namespace SuDesApp.Wpf.Services
     /// </summary>
     public class NotificationService : ObservableObject, IDisposable
     {
-        private const int MaxItems = 50;
+        private const int _maxItems = 50;
 
         private readonly ILogger<NotificationService> _logger;
+        private readonly RiwayatNotifikasiStore? _riwayat;
         private bool _disposed;
 
-        public NotificationService(ILogger<NotificationService> logger)
+        /// <param name="riwayat">
+        /// Penyimpanan riwayat lintas sesi. Null (mis. di uji lama) = riwayat hanya
+        /// di memori seperti sebelumnya.
+        /// </param>
+        public NotificationService(
+            ILogger<NotificationService> logger,
+            RiwayatNotifikasiStore? riwayat = null)
         {
             _logger = logger;
+            _riwayat = riwayat;
+            MuatRiwayat();
         }
 
-        /// <summary>Daftar notifikasi (terbaru di atas), dibatasi MaxItems.</summary>
+        /// <summary>
+        /// Isi lonceng dari sesi sebelumnya. Status belum-dibaca ikut dipulihkan
+        /// supaya badge tidak berbohong setelah aplikasi dibuka lagi.
+        /// </summary>
+        private void MuatRiwayat()
+        {
+            if (_riwayat == null) return;
+
+            try
+            {
+                foreach (var item in _riwayat.Muat())
+                {
+                    if (Items.Count >= _maxItems) break;
+                    Items.Add(item);
+                }
+
+                SegarkanUnread();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Riwayat notifikasi gagal dimuat.");
+            }
+        }
+
+        /// <summary>Simpan keadaan terkini; kegagalan penyimpanan tidak boleh mengganggu UI.</summary>
+        private void SimpanRiwayat()
+        {
+            if (_riwayat == null) return;
+
+            try
+            {
+                // Tombol tindakan adalah closure sesi ini dan tidak bisa dibuat
+                // ulang dari JSON. Menyimpannya tanpa tombol menghasilkan baris
+                // "Pembaruan siap dipasang" yang tidak bisa memasang apa pun;
+                // lebih baik notifikasi bertombol tidak masuk riwayat sama sekali.
+                _riwayat.Simpan(Items.Where(i => !i.HasActions));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Riwayat notifikasi gagal disimpan.");
+            }
+        }
+
+        /// <summary>Daftar notifikasi (terbaru di atas), dibatasi <c>_maxItems</c>.</summary>
         public ObservableCollection<NotificationItem> Items { get; } = new();
 
         /// <summary>
@@ -170,9 +253,34 @@ namespace SuDesApp.Wpf.Services
                 {
                     OnPropertyChanged(nameof(HasUnread));
                     OnPropertyChanged(nameof(UnreadCountText));
+                    OnPropertyChanged(nameof(NamaAksesibelLonceng));
                 }
             }
         }
+
+        /// <summary>
+        /// Satu-satunya tempat menghitung badge. Daftar dibatasi 50 item, jadi
+        /// pemindaian penuh jauh lebih murah daripada menjaga penambahan dan
+        /// pengurangan manual di setiap operasi.
+        /// </summary>
+        private void SegarkanUnread()
+        {
+            UnreadCount = Items.Count(i => !i.IsRead);
+
+            if (Items.Count == 0) _timerWaktu?.Stop();
+            else PastikanTimerWaktu();
+        }
+
+        /// <summary>
+        /// Nama aksesibel lonceng untuk pembaca layar. Angka belum-dibaca ikut
+        /// diucapkan supaya pengguna tahu keadaannya tanpa harus membuka flyout.
+        /// </summary>
+        public string NamaAksesibelLonceng => UnreadCount switch
+        {
+            <= 0 => "Notifikasi, tidak ada yang belum dibaca",
+            1 => "Notifikasi, 1 belum dibaca",
+            _ => $"Notifikasi, {UnreadCount} belum dibaca"
+        };
 
         public bool HasUnread => UnreadCount > 0;
 
@@ -222,15 +330,7 @@ namespace SuDesApp.Wpf.Services
             IReadOnlyList<NotificationAction>? actions = null)
         {
             var item = new NotificationItem(type, title, message, tujuanMenu, actions);
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher == null || dispatcher.CheckAccess())
-            {
-                AddCore(item);
-            }
-            else
-            {
-                _ = dispatcher.BeginInvoke(new Action(() => AddCore(item)));
-            }
+            JalankanDiUtasUi(() => AddCore(item), tunggu: false);
 
             // Log di luar antrean UI: I/O log tidak ikut membebani UI thread.
             // Isi notifikasi bisa memuat nama warga, jadi cukup jenisnya —
@@ -240,20 +340,14 @@ namespace SuDesApp.Wpf.Services
 
         private void AddCore(NotificationItem item)
         {
-            PastikanTimerWaktu();
-
-            var removedUnread = false;
             Items.Insert(0, item);
-            if (Items.Count > MaxItems)
+            if (Items.Count > _maxItems)
             {
-                var last = Items[Items.Count - 1];
-                removedUnread = !last.IsRead;
                 Items.RemoveAt(Items.Count - 1);
             }
 
-            // Inkremental: jumlah belum-baca dihitung tanpa memindai seluruh daftar.
-            if (!removedUnread) UnreadCount++;
-
+            SegarkanUnread();
+            SimpanRiwayat();
             NotificationAdded?.Invoke(this, item);
         }
 
@@ -267,109 +361,105 @@ namespace SuDesApp.Wpf.Services
             => Add(NotificationType.Error, title, message, tujuanMenu, actions);
 
         /// <summary>
-        /// Cari notifikasi lama yang sudah tidak berlaku lagi: judulnya sama, dan — bila
-        /// <paramref name="memuat"/> diberikan — isinya memuat teks tertentu.
-        ///
-        /// Dipisah sebagai fungsi murni supaya aturan "kabar mana yang sudah usang" bisa
-        /// diperiksa tanpa menyentuh UI.
-        /// </summary>
-        public static List<NotificationItem> CariPesanLama(
-            IEnumerable<NotificationItem> daftar, string judul, string? memuat = null)
-            => (daftar ?? Array.Empty<NotificationItem>())
-                .Where(i => i != null
-                            && string.Equals(i.Title, judul, StringComparison.OrdinalIgnoreCase)
-                            && (string.IsNullOrEmpty(memuat)
-                                || i.Message.Contains(memuat!, StringComparison.OrdinalIgnoreCase)))
-                .ToList();
-
-        /// <summary>
         /// Hapus kabar lama yang sudah tidak berlaku — mis. "surat warga ditahan" untuk
-        /// permintaan yang kini sudah dilanjutkan sendiri. Tanpa ini, lonceng terus
-        /// meminta operator mengerjakan sesuatu yang sudah beres.
+        /// permintaan yang kini sudah dilanjutkan sendiri. Judul yang sama boleh muncul
+        /// lebih dari sekali di riwayat lama; semuanya dibuang.
         /// </summary>
-        /// <returns>Jumlah kabar lama yang cocok (dan dihapus bila UI tersedia).</returns>
+        /// <returns>Jumlah kabar yang dihapus.</returns>
         public int HapusPesanLama(string judul, string? memuat = null)
         {
-            // PEMINDAHAN dan PENCARIAN harus sama-sama di thread UI.
-            // Sebelumnya hanya penghapusan yang dijadwalkan ke UI, sedangkan
-            // CariPesanLama(Items, …) menelusuri ObservableCollection yang terikat
-            // ke NotificationList dari thread pemanggil — yang untuk pemanggil ini
-            // bisa berupa thread latar (pemanggil fire-and-forget).
-            // UI yang menambah/menghapus pada saat bersamaan THEN menghasilkan
-            // InvalidOperationException "Collection was modified" yang tertelan
-            // catch di pemanggil, sehingga kabar basi tidak pernah terhapus.
             int jumlah = 0;
 
-            void Hapus()
+            // Pencarian dan penghapusan harus di UI thread yang sama: Items terikat
+            // ke ListBox, sedangkan pemanggil bisa berasal dari thread latar.
+            JalankanDiUtasUi(() =>
             {
-                var usang = CariPesanLama(Items, judul, memuat);
+                var usang = Items
+                    .Where(i => string.Equals(i.Title, judul, StringComparison.OrdinalIgnoreCase)
+                                && (string.IsNullOrEmpty(memuat)
+                                    || i.Message.Contains(memuat!, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+
                 jumlah = usang.Count;
-                if (usang.Count == 0) return;
+                if (jumlah == 0) return;
 
                 foreach (var item in usang)
                 {
-                    if (Items.Remove(item) && !item.IsRead) UnreadCount--;
+                    Items.Remove(item);
                 }
 
-                if (Items.Count == 0) _timerWaktu?.Stop();
-            }
-
-            // Aplikasi berjalan normal: jalankan di thread UI seperti Add.
-            var dispatcher = Application.Current?.Dispatcher;
-            if (dispatcher == null || dispatcher.CheckAccess())
-            {
-                Hapus();
-            }
-            else
-            {
-                // Invoke (bukan BeginInvoke) supaya nilai kembali benar-benar
-                // mencerminkan apa yang sudah dihapus.
-                dispatcher.Invoke(new Action(Hapus));
-            }
+                SegarkanUnread();
+                SimpanRiwayat();
+            });
 
             return jumlah;
+        }
+
+        /// <summary>
+        /// Jalankan perubahan koleksi di UI thread. Tanpa Application.Current (unit
+        /// test) aksi berjalan langsung; BeginInvoke dipakai untuk penambahan agar
+        /// pemanggil dari thread latar tidak menunggu UI.
+        /// </summary>
+        private static void JalankanDiUtasUi(Action aksi, bool tunggu = true)
+        {
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.CheckAccess())
+            {
+                aksi();
+                return;
+            }
+
+            if (tunggu) dispatcher.Invoke(aksi);
+            else _ = dispatcher.BeginInvoke(aksi);
         }
 
         /// <summary>Hapus satu notifikasi dari daftar (tombol ✕ per item).</summary>
         public void Hapus(NotificationItem item)
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            JalankanDiUtasUi(() =>
             {
-                if (Items.Remove(item) && !item.IsRead)
-                {
-                    UnreadCount--;
-                }
+                if (!Items.Remove(item)) return;
 
-                if (Items.Count == 0) _timerWaktu?.Stop();
+                SegarkanUnread();
+                SimpanRiwayat();
             });
         }
 
         /// <summary>
-        /// Tandai seluruh notifikasi sudah dibaca (badge lonceng kembali kosong).
-        /// Dipanggil saat flyout DITUTUP — selama flyout terbuka titik belum-baca
-        /// tetap terlihat sehingga pengguna tahu mana yang baru.
+        /// Tandai sekumpulan notifikasi yang benar-benar tampil di flyout. Satu
+        /// pemindaian dan satu penyimpanan untuk seluruh baris, bukan satu tulis
+        /// berkas per baris saat flyout dibuka atau digulir.
         /// </summary>
-        public void MarkAllRead()
+        public void TandaiDibacaBanyak(IEnumerable<NotificationItem>? items)
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            if (items is null) return;
+
+            JalankanDiUtasUi(() =>
             {
-                if (UnreadCount == 0) return; // cepat: tidak ada pekerjaan
-                foreach (var item in Items)
+                bool berubah = false;
+                foreach (var item in items)
                 {
-                    if (!item.IsRead) item.IsRead = true;
+                    if (item is null || item.IsRead || !Items.Contains(item)) continue;
+
+                    item.IsRead = true;
+                    berubah = true;
                 }
-                UnreadCount = 0;
+
+                if (!berubah) return;
+
+                SegarkanUnread();
+                SimpanRiwayat();
             });
         }
 
         /// <summary>Bersihkan seluruh daftar notifikasi.</summary>
         public void Clear()
         {
-            Application.Current?.Dispatcher.Invoke(() =>
+            JalankanDiUtasUi(() =>
             {
                 Items.Clear();
-                UnreadCount = 0;
-                _timerWaktu?.Stop();
+                SegarkanUnread();
+                SimpanRiwayat();
             });
         }
 

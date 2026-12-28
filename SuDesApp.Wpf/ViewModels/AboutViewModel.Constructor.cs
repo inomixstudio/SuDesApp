@@ -52,8 +52,9 @@ namespace SuDesApp.Wpf.ViewModels
                 "belakang tanpa perlu membuka halaman Sinkron Android.\n\n" +
                 "Pencadangan data otomatis ke Google Drive serta ekspor ke Excel, CSV, dan " +
                 "JSON. Koneksi akun Google aktif otomatis dari installer tanpa isian " +
-                "kredensial, dan berkas basis data desa.db tetap berada di komputer desa " +
-                "serta tidak dikirim ke server mana pun. Halaman Cadangkan & Pulihkan " +
+                "kredensial; salinan utama desa.db tetap berada di komputer desa, sedangkan " +
+                "cadangan yang diaktifkan diunggah ke Google Drive dan sinkron Android " +
+                "mengirim surat ke antrean Supabase. Halaman Cadangkan & Pulihkan " +
                 "menyediakan cadangan sekali klik, riwayat cadangan bertanggal, dan " +
                 "pemulihan dengan salinan keamanan otomatis sebelum database diganti.\n\n" +
                 "Pembaruan diperiksa dan diunduh dari GitHub Releases di latar belakang, " +
@@ -65,8 +66,9 @@ namespace SuDesApp.Wpf.ViewModels
                 "Authenticode pada rilis resmi. Pemasangan berlangsung tanpa halaman " +
                 "konfirmasi, hanya dengan jendela kemajuan.\n\n" +
                 "SuDesApp berlangganan bulanan atau tahunan; langganan mengatur masa aktif " +
-                "aplikasi semata. Seluruh data surat, warga, dan formulir tersimpan di " +
-                "komputer desa masing-masing dan tidak dikirim ke server mana pun. Pembayaran " +
+                "aplikasi semata. Data surat, warga, dan formulir tersimpan di komputer desa " +
+                "masing-masing; salinannya hanya dikirim bila pencadangan Google Drive atau " +
+                "sinkron Android diaktifkan. Pembayaran " +
                 "dilakukan lewat QRIS statis atau transfer bank ke rekening pengelola, lalu " +
                 "dibukukan administrator di Pusat Administrasi. Status langganan diverifikasi dari token bertanda " +
                 "tangan ECDSA P-256 sehingga dapat diperiksa sepenuhnya saat koneksi " +

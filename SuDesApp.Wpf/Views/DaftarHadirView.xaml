@@ -124,7 +124,7 @@
                                    Foreground="{DynamicResource AccentTextBrush}">
                             <Run FontWeight="SemiBold" Text="Isian tersimpan sementara: "/>
                             <Run Text="daftar yang Anda buat (termasuk peserta) ikut dicetak otomatis dan tetap tampil saat menu dibuka lagi selama aplikasi belum ditutup. Setelah aplikasi keluar dan dibuka kembali, menu kembali ke isian awal. Gunakan tombol "/>
-                            <Run FontWeight="SemiBold" Text="Isi Ulang"/>
+                            <Run FontWeight="SemiBold" Text="Reset"/>
                             <Run Text=" bila ingin mengosongkannya sekarang."/>
                         </TextBlock>
                     </Grid>
@@ -140,6 +140,7 @@
 
                         <TextBlock Text="Judul yang dicetak" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                         <TextBox Style="{StaticResource FieldBox}"
+                                 AutomationProperties.Name="Judul daftar hadir"
                                  Text="{Binding JudulSurat, UpdateSourceTrigger=PropertyChanged}"
                                  AcceptsReturn="True" TextWrapping="Wrap"
                                  VerticalContentAlignment="Top"
@@ -165,6 +166,7 @@
                                 <TextBlock Text="Hari / Tanggal" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBox Style="{StaticResource FieldBox}" MinWidth="150"
+                                             AutomationProperties.Name="Hari atau tanggal"
                                              Text="{Binding HariTanggal, UpdateSourceTrigger=PropertyChanged}"
                                              ToolTip="Terisi tanggal hari ini, tetapi boleh diubah. Kosongkan bila baris Hari/Tanggal tidak perlu dicetak."/>
                                     <Button Content="Hari ini" Margin="6,0,0,0" Padding="10,2"
@@ -177,6 +179,7 @@
                             <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,10,0">
                                 <TextBlock Text="Pukul" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                 <TextBox Style="{StaticResource FieldBox}" MinWidth="150"
+                                         AutomationProperties.Name="Pukul"
                                          Text="{Binding Pukul, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="Waktu kegiatan, mis. 09.00 WIB s/d Selesai. Kosongkan bila tidak perlu dicetak."/>
                             </StackPanel>
@@ -184,6 +187,7 @@
                             <StackPanel Grid.Row="0" Grid.Column="2">
                                 <TextBlock Text="Tempat" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
                                 <TextBox Style="{StaticResource FieldBox}" MinWidth="150"
+                                         AutomationProperties.Name="Tempat"
                                          Text="{Binding Tempat, UpdateSourceTrigger=PropertyChanged}"
                                          ToolTip="Tempat kegiatan, mis. Aula Kantor Desa Sumberjaya (otomatis mengikuti nama desa di Pengaturan Surat). Kosongkan bila tidak perlu dicetak."/>
                             </StackPanel>
@@ -192,7 +196,7 @@
                                        FontSize="11" Margin="0,8,0,0"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        TextWrapping="Wrap"
-                                       Text="Hari/Tanggal, Pukul, dan Tempat bisa diubah bebas; baris yang dikosongkan tidak ikut dicetak."/>
+                                       Text="Ketiga isian di atas bebas diubah; yang dikosongkan tidak ikut dicetak."/>
                         </Grid>
                     </StackPanel>
                 </Border>
@@ -299,6 +303,7 @@
                              panjang: kolomnya satu baris + elipsis dengan tooltip,
                              tinggi baris tetap 40 px supaya tidak ada yang bergeser. -->
                         <DataGrid ItemsSource="{Binding Peserta}"
+                                  AutomationProperties.Name="Tabel peserta daftar hadir"
                                   SelectedItem="{Binding SelectedPeserta, Mode=TwoWay}"
                                   Style="{StaticResource EditableDataGrid}"
                                   AutoGenerateColumns="False"
@@ -392,8 +397,9 @@
                             Command="{Binding CetakCommand}"
                             ToolTip="Susun dan cetak daftar hadir (Ctrl+P)"
                             Style="{StaticResource SuccessButton}"/>
-                    <Button Content="Batal" Width="110"
+                    <Button Content="Kembali" Width="110"
                             Command="{Binding BatalCommand}"
+                            ToolTip="Kembali ke Beranda; isian tetap tersimpan selama aplikasi berjalan"
                             Style="{StaticResource OutlineButton}"/>
                 </StackPanel>
                 <ProgressBar Width="140" Height="8" IsIndeterminate="True"

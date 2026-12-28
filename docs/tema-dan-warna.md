@@ -14,8 +14,8 @@ yang "tidak ikut tema" saat pengguna mengganti tema.
 | **Tema** | `Themes/{Green,Light,Dark,Blue,Pink,Slate,HighContrast,Orbit,Ember,Kanagawa,Blossom}Theme.xaml` | Warna identitas aplikasi: `PrimaryBrush`, `BackgroundBrush`, `PanelBrush`, `TextBrush`, status (`Success`/`Warning`/`Error`), aksen | ✅ ya, ditukar `ThemeService` |
 | **Gaya** | `Themes/ThemeStyles.xaml` + kamus bersama (`NavKiri`, `NotifikasiInline`, `KartuCatatanRilis`) | Ukuran, jarak, template kontrol, gaya halaman | — (memakai dua lapis di atas) |
 
-Urutan muat dijaga oleh `PemuatanTema.BerkasDasar` (dipakai `App.xaml`,
-uji tampilan, dan alat render):
+Urutan muat dituliskan sekali di `PemuatanTema.BerkasDasar` dan dibandingkan
+dengan salinan `App.xaml` oleh `DaftarKamusDiApp_SamaDenganPemuatanTema`:
 
 1. `PaletTetap.xaml`
 2. `ThemeStyles.xaml` (di dalamnya palet dimuat lagi agar kamus ini bisa
@@ -30,13 +30,18 @@ uji tampilan, dan alat render):
   resource tema yang sesuai. Tambahkan definisi tema satu kali di sini; jangan
   membuat daftar tema kedua di layanan.
 - `Services/ThemeService.cs` memiliki pilihan tema pengguna dan siklus hidupnya:
-  membaca/menulis `theme.config`, menyelesaikan **Auto** berdasarkan Windows,
-  mengganti kamus aktif aplikasi, dan memberi tahu jendela setelah perubahan.
+  membaca/menulis `theme.config`, menyelesaikan **Auto** berdasarkan Windows
+  (termasuk mengikuti perubahannya saat aplikasi berjalan), mengganti kamus
+  aktif aplikasi, dan memberi tahu jendela setelah perubahan. Layanan ini
+  `IDisposable`; `App.OnExit` yang melepaskannya.
   Fakta tema diambil dari katalog, bukan disalin ke tabel metadata lain.
-- `Themes/PemuatanTema.cs` memiliki pembuatan pack URI absolut dan pemuatan
-  kamus dasar berurutan untuk aplikasi serta alat render. Tema aktif tetap
-  disimpan dalam koleksi resource aplikasi; nilai `Current` di layanan adalah
-  preferensi pilihan (jadi pilihan **Auto** tetap terlihat sebagai pilihan).
+- `Themes/PemuatanTema.cs` memiliki pembuatan pack URI absolut (`Alamat`, dipakai
+  layanan tema) dan daftar kamus dasar berurutan (`BerkasDasar`). Daftar itu
+  adalah teks acuan yang dibandingkan dengan `MergedDictionaries` App.xaml oleh
+  `DaftarKamusDiApp_SamaDenganPemuatanTema` — BAML tidak bisa memanggil C#, jadi
+  App.xaml menyalinnya dan uji yang menolak perbedaan. Tema aktif tetap disimpan
+  dalam koleksi resource aplikasi; nilai `Current` di layanan adalah preferensi
+  pilihan (jadi pilihan **Auto** tetap terlihat sebagai pilihan).
 
 Alur data bergerak dari katalog ke pemilih dan layanan. Layanan membaca
 preferensi, menentukan tema efektif, lalu memperbarui kamus resource aplikasi.
@@ -126,9 +131,10 @@ Yang **sudah ada** dan dijalankan pada setiap `dotnet test`:
 Tabel di bawah adalah **rancangan cakupan**; yang sudah diimplementasikan
 hanya baris `SemuaTema_MendefinisikanKunciYangSama`,
 `SetiapTemaDiLayanan_PunyaBerkasDanSebaliknya`, `Tampilan_TidakMemakaiWarnaLiteral`,
-`KunciMilikTema_TidakDirujukDenganStaticResource`, dan `UkuranHurufStandarTests`.
-`JelajahRenderTemaTests`, `FontAntarmukaTests`, `GayaKpiDanJudulTerpusatTests`,
-`PemilihTemaTests`, dan baris `TemaKonsistenTests` lainnya belum diimplementasikan.
+`KunciMilikTema_TidakDirujukDenganStaticResource`, `DaftarKamusDiApp_SamaDenganPemuatanTema`,
+seluruh `PemilihTemaTests`, dan `UkuranHurufStandarTests`.
+`JelajahRenderTemaTests`, `FontAntarmukaTests`, dan `GayaKpiDanJudulTerpusatTests`
+serta baris `TemaKonsistenTests` lainnya belum diimplementasikan.
 
 | Uji | Mencegah |
 |---|---|
@@ -148,7 +154,7 @@ hanya baris `SemuaTema_MendefinisikanKunciYangSama`,
 | `FontAntarmukaTests` | font Google Sans hilang/rusak di resource rakitan, muka Bold asli hilang (faux bold), atau satu tema memakai keluarga font berbeda |
 | `UkuranHurufStandarTests` | literal FontSize di luar skala baku (10/11/13/14/15/20/24/28) menyebar ke tampilan — diperiksa dalam tiga bentuk: atribut, `<Setter Property="FontSize" …>`, dan literal C#, di seluruh proyek WPF |
 | `GayaKpiDanJudulTerpusatTests` | `KpiValue`, `KpiLabel`, `KpiCard`, `KpiTile`, `KpiIconChip`, `SectionTitle`, atau `HeaderTitle` disalin lagi ke halaman, sehingga rupa KPI/judul antar halaman menyimpang tanpa build gagal |
-| `PemilihTemaTests` | baris tema kehilangan titik swatch, slot ikon kosong menyisakan celah, atau tanda centang tema aktif tidak tampil |
+| `PemilihTemaTests` | baris tema kehilangan titik swatch, dua tema punya swatch yang sama (termasuk **Auto**), tanda centang tema aktif tidak ikut berpindah bila tema diganti dari jalur lain, ejaan besar/kecil di `theme.config` jatuh ke tema salah, atau **Auto** berhenti mengikuti mode gelap Windows |
 
 ## Kendali yang tidak punya gaya implisit di WPF
 
@@ -205,6 +211,26 @@ sehingga ikut pilihan kecepatan pengguna, dan dilompati bila Windows meminta
 mengurangi animasi (`SystemParameters.ClientAreaAnimation`). Yang dianimasikan
 hanya `Opacity` dan `RenderTransform` — tidak ada `Margin`/`Height`/`Width` —
 jadi tidak pernah memicu layout pass dan tidak menggeser tetangga.
+
+Kecuali satu: tinggi isi accordion (`MaxHeight`). Karena memang itu cara
+accordion membuka, dan konsekuensinya harus dijaga dua hal di
+`MainWindow.AnimasikanAccordion`:
+
+- **`Completed` animasi bukan tempat menaruh kebenaran.** Clock animasi WPF
+  hanya maju bila jendela sempat dirender. Pada jendela yang tertutup atau
+  belum divisualkan, callback tidak datang dan isi grup dapat tertinggal di
+  tinggi animasi. Karena itu keadaan akhir dipasang oleh `DispatcherTimer`,
+  bukan `Completed`; finalisasi dijaga nomor generasi agar gerakan lama tidak
+  menimpa arah terbaru.
+- **Isi yang tumbuh ke bawah ikut digulir.** `JadwalkanGulirIsi` menunda satu
+  putaran layout (`DispatcherPriority.Loaded`) — di frame callback tinggi baru
+  belum terukur, dan pada jalur tanpa animasi `ActualHeight` masih 0 — lalu
+  `GulirIsiKeDalamView` menggeser ScrollViewer sidebar sebatas
+  `HitungGeserIsi`: cukup untuk menarik dasar isi ke dalam viewport, tidak
+  pernah mendorong header grup keluar dari atas. Menu Tema berada paling
+  bawah sidebar, jadi tanpa ini membukanya tampak seperti tidak terjadi apa-apa.
+  Dijaga `AkordeonSidebarTests.IsiGrup_yangTerpotongDiBawahViewport_ikutDigulir`
+  (pohon visual sungguhan) dan `AturanGeserMenjagaHeaderTetapTerlihat`.
 
 Tombol dan kartu interaktif juga memiliki cincin fokus keyboard beraksen agar
 navigasi Tab terlihat jelas. Hover kartu yang memang membuka sesuatu memakai
@@ -287,9 +313,10 @@ Alasannya nyata: sebelum penyatuan, Daftar Hadir memakai angka **Bold** tanpa
 membungkus sementara Langganan memakai **SemiBold** dengan margin, dan
 `SectionTitle` disalin di tiga berkas. Perbedaan sekecil itu tidak pernah
 gagal saat dibangun, tetapi membuat dua halaman terlihat berasal dari aplikasi
-berbeda. `GayaKpiDanJudulTerpusatTests` sekarang menolak salinan lokal baru
+berbeda. Uji `GayaKpiDanJudulTerpusatTests` yang menolak salinan lokal baru
 untuk kesembilan kunci itu, sekaligus memastikan halaman yang dulu menyalin
-memang memakai versi bersama (bukan berhenti memakai gayanya).
+memang memakai versi bersama (bukan berhenti memakai gayanya), BELUM
+diimplementasikan — yang ada sekarang cuma kesepakatan di tabel di atas.
 
 `FormSectionTitle` (128 pemakaian di form input) tetap ada sebagai nama lama,
 tetapi kini hanya turunan `SectionTitle` — bukan definisi kedua yang bisa
@@ -299,12 +326,43 @@ menyimpang.
 
 Menu **Tema** di sidebar (akordeon di bagian BANTUAN) memakai pemilih tema
 visual: setiap baris tema menampilkan titik swatch warna aksen
-paletnya (`ThemeService.WarnaSwatch`), nama tema, dan tanda centang di ujung
-kanan untuk tema yang sedang aktif. Centang digerakkan oleh `NavItem.IsTemaAktif`
-saat item diklik (`MainWindowViewModel.PilihTema`). Karena swatch
-mewakili tema LAIN, warnanya disimpan sebagai metadata di `ThemeCatalog`
-— bukan kunci tema (mengikuti tema aktif justru membuat titik itu tidak
-menggambarkan palet yang diwakilinya). Dijaga uji `PemilihTemaTests`.
+paletnya (`ThemeCatalog.GetSwatchBrush`), nama tema, dan tanda centang di ujung
+kanan untuk tema yang sedang aktif. Barisnya dibangun oleh
+`FeatureNavigationViewModel` dan centangnya digerakkan
+oleh `NavItem.IsTemaAktif` + `NavItem.StatusAksesibilitas`.
+
+Dua aturan yang dulu dilanggar diam-diam:
+
+- **Satu pemilik penanda aktif.** Centang tidak boleh ditulis hanya di jalur
+  klik menu. `FeatureNavigationViewModel` melanggan event
+  `ThemeService.TemaBerubah` dan memanggil `PerbaruiPenandaTema()` dari sana,
+  jadi tema yang datang dari `Restore()`, pemilih halaman lain, atau pengguna
+  Windows yang berpindah mode tetap memberi centang pada satu baris. Sebelum
+  ini, aplikasi yang pulih ke tema **Dark** dari `theme.config` menampilkan
+  daftar tema tanpa centang sama sekali, dan pembaca layar tidak melaporkan
+  tema mana pun sebagai aktif.
+- **Nama tema dinormalisasi.** Nilai dari `theme.config` dibersihkan lewat
+  `ThemeCatalog.Canonical()` sebelum diterapkan, sehingga ejaan seperti `dark`
+  tetap memilih tema **Dark**.
+
+Karena swatch mewakili tema LAIN, warnanya disimpan sebagai metadata di
+`ThemeCatalog` — bukan kunci tema (mengikuti tema aktif justru membuat titik
+itu tidak menggambarkan palet yang diwakilinya). **Auto** memakai swatch
+terpisah berupa dua bidang terang dan gelap, bukan warna salah satu tema.
+
+## Auto dan mode gelap Windows
+
+**Auto** bukan sekadar "dipetakan saat aplikasi mulai". `ThemeService`
+melanggan `Microsoft.Win32.SystemEvents.UserPreferenceChanged` selama preferensi
+pengguna masih **Auto**, melempar perhitungannya ke dispatcher aplikasi, lalu
+menerapkan tema efektif bila berubah; langganan dilepas saat pengguna memilih
+tema tetap. Kategori event tidak disaring; layanan membaca ulang registri dan
+tidak mengganti kamus bila tema efektif tidak berubah.
+
+Akar pengaturan yang dibaca: `HKCU\Software\Microsoft\Windows\CurrentVersion\
+Themes\Personalize`, nilai `AppsUseLightTheme` (0 = gelap); gagal baca
+(diambil sebagai `null`) berarti **Light**. Uji menyuntik pembaca gelap sendiri,
+jadi tidak menyentuh registri mesin pengguna.
 
 ## Batas yang diketahui
 

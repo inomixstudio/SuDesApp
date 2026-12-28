@@ -138,8 +138,9 @@ namespace SuDesApp.Wpf.ViewModels
             : Description;
 
         /// <summary>Titik warna (swatch) untuk item — dipakai pemilih tema visual:
-/// bulatan warna aksen tiap tema di samping namanya. Null =
-        /// tanpa swatch (item biasa; ikon glyph tetap ditampilkan).</summary>
+        /// bulatan warna aksen tiap tema di samping namanya. Null = item biasa,
+        /// slot bulatan diganti ikon biasa (baris tema mengosongkan `Icon` supaya
+        /// swatch tidak berdempetan dengan glyph).</summary>
         public System.Windows.Media.Brush? SwatchBrush { get; set; }
 
         /// <summary>Id tema (mis. "Green") bila item adalah pilihan tema —
@@ -149,20 +150,33 @@ namespace SuDesApp.Wpf.ViewModels
         private bool _isTemaAktif;
 
         /// <summary>True bila item tema mewakili tema yang sedang aktif —
-        /// menampilkan tanda centang di ujung kanan baris menu.</summary>
+        /// menampilkan tanda centang di ujung kanan baris menu. Nilainya ditulis
+        /// dari SATU tempat (pemroeksian TemaService.Current oleh pemilih sidebar),
+        /// jadi baris tema tidak pernah punya pendapat sendiri tentang tema aktif.</summary>
         public bool IsTemaAktif
         {
             get => _isTemaAktif;
-            set => SetProperty(ref _isTemaAktif, value);
+            set
+            {
+                if (SetProperty(ref _isTemaAktif, value))
+                {
+                    // Status aksesibilitas ikut bergeser: pembaca layar hanya
+                    // mendengar perubahan properti yang diiklatkan ulang.
+                    OnPropertyChanged(nameof(StatusAksesibilitas));
+                }
+            }
         }
-        public ObservableCollection<NavItem> Children { get; } = new();
 
-        /// <summary>Ikon emoji/teks yang ditampilkan di samping judul pada template tombol.</summary>
-        public string IconGlyph
-        {
-            get => Icon;
-            set => Icon = value;
-        }
+        /// <summary>
+        /// Status untuk UI Automation (AutomationProperties.ItemStatus). Centang
+        /// hanya terlihat oleh mata: tanpa baris ini, pengguna pembaca layar
+        /// mendengar dua belas tombol "Tema X" yang identik dan tidak bisa tahu
+        /// tema mana yang sedang berlaku. Baris non-tema mengembalikan string
+        /// kosong sehingga tidak menambah omongan palsu di menu lain.
+        /// </summary>
+        public string StatusAksesibilitas => IsTemaAktif ? "aktif" : string.Empty;
+
+        public ObservableCollection<NavItem> Children { get; } = new();
 
         /// <summary>True jika item adalah label section (header, bukan tombol/accordion).</summary>
         public bool IsSectionHeader { get; set; }

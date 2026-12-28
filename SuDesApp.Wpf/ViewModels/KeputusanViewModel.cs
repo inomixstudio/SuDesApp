@@ -1,9 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
 using SuDesApp.Data.Models;
 using SuDesApp.Data.Repositories;
@@ -14,32 +14,6 @@ using SuDesApp.Wpf.Services;
 
 namespace SuDesApp.Wpf.ViewModels
 {
-    /// <summary>Baris grid buku SK / Peraturan.</summary>
-    public class KeputusanRow : ObservableObject
-    {
-        public KeputusanRow(DataKeputusan data, int no)
-        {
-            Data = data;
-            No = no;
-        }
-
-        public DataKeputusan Data { get; }
-        public int No { get; }
-        public int IdBaris => Data.IdBarisExcel;
-        public string Nomor => Data.Nomor;
-        public string Tanggal => Data.Tanggal.ToString("dd-MM-yyyy");
-        public string Tentang => Data.Tentang;
-        public string Keterangan => Data.Keterangan;
-        public string FileWord => Data.FileWord!;
-
-        /// <summary>Ekstensi berkas lampiran tanpa titik (mis. DOCX / PDF), atau kosong.</summary>
-        public string? EkstensiFile =>
-            string.IsNullOrWhiteSpace(FileWord) ? null : Path.GetExtension(FileWord).TrimStart('.').ToUpperInvariant();
-
-        /// <summary>Ada berkas lampiran tersimpan.</summary>
-        public bool PunyaLampiran => !string.IsNullOrWhiteSpace(FileWord);
-    }
-
     /// <summary>
     /// Halaman buku SK / Peraturan (SK, Perdes, Perkades) — padanan
     /// KeputusanPeraturan (WinForms): data dari arsip Excel jenis keputusan,
@@ -52,7 +26,7 @@ namespace SuDesApp.Wpf.ViewModels
         private readonly NavigationService _navigation;
         private readonly IMessageService _messageService;
         private readonly Func<string, DataKeputusan?, DataKeputusan?, InputKeputusanViewModel> _inputFactory;
-        private readonly Func<string, string, PdfPreviewViewModel> _previewFactory;
+        private readonly Func<string, string, Action?, PdfPreviewViewModel> _previewFactory;
         private readonly ILogger<KeputusanViewModel> _logger;
         private readonly SuDesApp.Services.PenjagaLisensi? _penjaga;
 
@@ -64,17 +38,24 @@ namespace SuDesApp.Wpf.ViewModels
         private string _statusInfo = string.Empty;
         private int _totalJenisCount;
         private int _tampilCount;
-        private int _jumlahLampiran;
+        private int _jumlahLampiranTersedia;
         private int _tahunTerbaru;
-        private System.Collections.Generic.List<DataKeputusan> _semua = new();
+        private List<DataKeputusan> _semua = new();
 
         /// <summary>Baris arsip untuk jenis yang sedang aktif — dihitung sekali per muat.</summary>
-        private System.Collections.Generic.List<DataKeputusan> _jenisRows = new();
+        private List<DataKeputusan> _jenisRows = new();
 
         public int TotalJenisCount
         {
             get => _totalJenisCount;
-            private set => SetProperty(ref _totalJenisCount, value);
+            private set
+            {
+                if (!SetProperty(ref _totalJenisCount, value)) return;
+                OnPropertyChanged(nameof(EmptyStateJudul));
+                OnPropertyChanged(nameof(EmptyStatePesan));
+                OnPropertyChanged(nameof(ArsipMasihKosong));
+                OnPropertyChanged(nameof(FilterTidakMenemukan));
+            }
         }
 
         public int TampilCount
@@ -83,10 +64,11 @@ namespace SuDesApp.Wpf.ViewModels
             private set => SetProperty(ref _tampilCount, value);
         }
 
-        public int JumlahLampiran
+        /// <summary>Jumlah baris yang berkas lampirannya benar-benar ada di folder arsip.</summary>
+        public int JumlahLampiranTersedia
         {
-            get => _jumlahLampiran;
-            private set => SetProperty(ref _jumlahLampiran, value);
+            get => _jumlahLampiranTersedia;
+            private set => SetProperty(ref _jumlahLampiranTersedia, value);
         }
 
         public int TahunTerbaru
@@ -113,7 +95,7 @@ namespace SuDesApp.Wpf.ViewModels
             NavigationService navigation,
             IMessageService messageService,
             Func<string, DataKeputusan?, DataKeputusan?, InputKeputusanViewModel> inputFactory,
-            Func<string, string, PdfPreviewViewModel> previewFactory,
+            Func<string, string, Action?, PdfPreviewViewModel> previewFactory,
             ILogger<KeputusanViewModel> logger,
             SuDesApp.Services.PenjagaLisensi? penjaga = null)
         {
@@ -136,7 +118,9 @@ namespace SuDesApp.Wpf.ViewModels
             CetakCommand = new AsyncRelayCommand(CetakAsync, () => SelectedTahun != null);
             SegarkanCommand = new AsyncRelayCommand(() => LoadAsync());
             BukaContohPerdesCommand = new AsyncRelayCommand<ContohPerdesDokumen?>(BukaContohPerdesAsync, _ => !IsLoading);
+            BukaLampiranCommand = new AsyncRelayCommand<KeputusanRow?>(BukaLampiranAsync);
             BatalCommand = new RelayCommand(() => _navigation.ShowDefault());
+            BersihkanFilterCommand = new RelayCommand(BersihkanFilter);
         }
 
         /// <summary>Contoh Perdes bawaan yang bisa dijadikan isian awal formulir PERDES.</summary>
@@ -146,15 +130,65 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Buka satu contoh Perdes di formulir Buku Perdes (tab aktif).</summary>
         public AsyncRelayCommand<ContohPerdesDokumen?> BukaContohPerdesCommand { get; }
 
-        public string HeaderTitle => _jenisKeputusan switch
+        /// <summary>Membuka berkas lampiran baris yang diklik; memberi peringatan bila hilang.</summary>
+        public AsyncRelayCommand<KeputusanRow?> BukaLampiranCommand { get; }
+
+        /// <summary>Dipancarkan setiap jenis arsip aktif berubah agar sidebar/judul mengikuti tab.</summary>
+        public event Action<string>? JenisBerubah;
+
+        /// <summary>Jenis arsip yang sedang dibuka; satu sumber untuk judul, tab, dan keadaan kosong.</summary>
+        public string JenisKeputusan
+        {
+            get => _jenisKeputusan;
+            private set
+            {
+                if (!SetProperty(ref _jenisKeputusan, value)) return;
+                OnPropertyChanged(nameof(HeaderTitle));
+                OnPropertyChanged(nameof(EmptyStateJudul));
+                OnPropertyChanged(nameof(EmptyStatePesan));
+                OnPropertyChanged(nameof(ArsipMasihKosong));
+                OnPropertyChanged(nameof(FilterTidakMenemukan));
+            }
+        }
+
+        public string HeaderTitle => JenisKeputusan switch
         {
             "SK" => "SK / KEPUTUSAN",
             "PERDES" => "PERDES",
             _ => "PERKADES"
         };
-        public bool IsSk => _jenisKeputusan == "SK";
-        public bool IsPerdes => _jenisKeputusan == "PERDES";
-        public bool IsPerkades => _jenisKeputusan == "PERKADES";
+
+        /// <summary>Judul keadaan kosong: bedakan arsip yang memang kosong dari filter tanpa hasil.</summary>
+        public string EmptyStateJudul => TotalJenisCount > 0
+            ? "Tidak ada data yang cocok"
+            : JenisKeputusan switch
+            {
+                "SK" => "Belum ada data keputusan",
+                "PERDES" => "Belum ada data Peraturan Desa",
+                _ => "Belum ada data Peraturan Kepala Desa"
+            };
+
+        /// <summary>
+        /// Pesan keadaan kosong. Menyuruh mengubah filter hanya benar bila arsip
+        /// memang sudah berisi; arsip yang masih kosong harus mengajak menambah,
+        /// bukan membuat pengguna mengganti kata kunci yang tidak pernah ada.
+        /// </summary>
+        public string EmptyStatePesan => TotalJenisCount > 0
+            ? "Kata kunci atau tahun yang dipilih tidak menemukan data. Bersihkan filter untuk melihat seluruh arsip."
+            : $"Arsip {LabelJenisKosong} masih kosong. Klik Tambah untuk mencatat data pertama — nomor, tanggal, tentang, dan keterangan wajib diisi.";
+
+        /// <summary>Arsip jenis aktif belum punya satu baris pun (aksi: Tambah).</summary>
+        public bool ArsipMasihKosong => TotalJenisCount == 0;
+
+        /// <summary>Arsip berisi, tetapi filter tidak menyisakan baris (aksi: Bersihkan filter).</summary>
+        public bool FilterTidakMenemukan => TotalJenisCount > 0;
+
+        private string LabelJenisKosong => JenisKeputusan switch
+        {
+            "SK" => "Surat Keputusan",
+            "PERDES" => "Peraturan Desa",
+            _ => "Peraturan Kepala Desa"
+        };
 
         public ObservableCollection<string> TahunOptions { get; } = new();
 
@@ -163,7 +197,12 @@ namespace SuDesApp.Wpf.ViewModels
         /// filter berubah: DataGrid cukup sekali menyusun ulang (dan tetap
         /// tervirtualisasi), bukan menerima ribuan notifikasi baris satu per satu.
         /// </summary>
-        public ObservableCollection<KeputusanRow> Rows { get; private set; } = new();
+        private ObservableCollection<KeputusanRow> _rows = new();
+        public ObservableCollection<KeputusanRow> Rows
+        {
+            get => _rows;
+            private set => SetProperty(ref _rows, value);
+        }
 
         /// <summary>Kata kunci pencarian (nomor, tentang, keterangan, tahun).</summary>
         public string SearchText
@@ -229,22 +268,17 @@ namespace SuDesApp.Wpf.ViewModels
         public AsyncRelayCommand SegarkanCommand { get; }
         public RelayCommand BatalCommand { get; }
 
+        /// <summary>Kembalikan pencarian dan filter tahun ke keadaan awal.</summary>
+        public RelayCommand BersihkanFilterCommand { get; }
+
         /// <summary>Inisialisasi awal (dipanggil factory navigasi). Jenis: SK / PERDES / PERKADES.</summary>
         public async Task SetJenisAsync(string jenisKeputusan)
         {
-            string jenis = (jenisKeputusan ?? "SK").ToUpperInvariant();
+            JenisKeputusan = (jenisKeputusan ?? "SK").ToUpperInvariant();
 
-            if (_jenisKeputusan == jenis)
-            {
-                await LoadAsync(muatUlangData: false);
-                return;
-            }
-
-            _jenisKeputusan = jenis;
-            OnPropertyChanged(nameof(HeaderTitle));
-            OnPropertyChanged(nameof(IsSk));
-            OnPropertyChanged(nameof(IsPerdes));
-            OnPropertyChanged(nameof(IsPerkades));
+            // Umumkan juga saat jenisnya sama: halaman bisa dibuka langsung lewat
+            // rute/menu, dan sidebar harus menandai tab yang benar.
+            JenisBerubah?.Invoke(JenisKeputusan);
 
             // Pindah tab SK/PERDES/PERKADES tidak perlu membaca ulang seluruh tabel:
             // ketiga jenisnya satu tabel, jadi data yang sudah dimuat dipakai lagi.
@@ -261,35 +295,58 @@ namespace SuDesApp.Wpf.ViewModels
         private async Task BukaContohPerdesAsync(ContohPerdesDokumen? contoh)
         {
             if (contoh == null) return;
+            if (!contoh.BerkasAda)
+            {
+                await _messageService.ShowWarningAsync(
+                    "Berkas contoh Perdes tidak ditemukan. Jalankan pembaruan atau instal ulang aplikasi.");
+                return;
+            }
+
+            if (JenisKeputusan != "PERDES")
+            {
+                await SetJenisAsync("PERDES");
+            }
+
+            var prefill = new DataKeputusan
+            {
+                JenisKeputusan = "PERDES",
+                Nomor = contoh.Nomor,
+                Tanggal = DateTime.Today,
+                Tentang = contoh.Tentang,
+                Keterangan = contoh.Keterangan
+            };
+
+            await BukaFormulirAsync(null, prefill, naskahContoh: contoh.Kunci);
+        }
+
+        /// <summary>Membuka lampiran baris; berkas hilang tetap bisa diklik agar alasannya jelas.</summary>
+        private async Task BukaLampiranAsync(KeputusanRow? row)
+        {
+            row ??= SelectedRow;
+            if (row == null || !row.PunyaLampiran) return;
+
             try
             {
-                if (!contoh.BerkasAda)
+                string? fullPath = _repository.ResolveWordFullPath(row.FileWord);
+                if (fullPath == null)
                 {
-                    await _messageService.ShowWarningAsync(
-                        "Berkas contoh Perdes tidak ditemukan. Jalankan pembaruan atau instal ulang aplikasi.");
+                    if (await _messageService.ShowConfirmationAsync(
+                        "Berkas Lampiran Hilang",
+                        $"Berkas '{row.FileWord}' tercatat di arsip, tetapi tidak ditemukan di folder penyimpanan.\n\n" +
+                        "Data tetap aman. Buka formulir Edit untuk memilih berkas pengganti?"))
+                    {
+                        await BukaFormulirAsync(row.Data, null);
+                    }
                     return;
                 }
 
-                if (_jenisKeputusan != "PERDES")
-                {
-                    await SetJenisAsync("PERDES");
-                }
-
-                var prefill = new DataKeputusan
-                {
-                    JenisKeputusan = "PERDES",
-                    Nomor = contoh.Nomor,
-                    Tanggal = DateTime.Today,
-                    Tentang = contoh.Tentang,
-                    Keterangan = contoh.Keterangan
-                };
-
-                await BukaFormulirAsync(null, prefill, naskahContoh: contoh.Kunci);
+                System.Diagnostics.Process.Start(
+                    new System.Diagnostics.ProcessStartInfo(fullPath) { UseShellExecute = true });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Gagal membuka contoh Perdes {NamaFile}", contoh.NamaFile);
-                await _messageService.ShowErrorAsync("Gagal membuka contoh Perdes: " + ex.Message);
+                _logger.LogError(ex, "Gagal membuka lampiran keputusan {Berkas}", row.FileWord);
+                await _messageService.ShowErrorAsync("Gagal membuka berkas lampiran: " + ex.Message);
             }
         }
 
@@ -306,13 +363,13 @@ namespace SuDesApp.Wpf.ViewModels
 
                 if (muatUlangData || _semua.Count == 0)
                 {
-                    _semua = await _repository.GetAllAsync() ?? new System.Collections.Generic.List<DataKeputusan>();
+                    _semua = await _repository.GetAllAsync() ?? new List<DataKeputusan>();
                 }
 
                 // Sekali jalan saja: baris untuk jenis aktif, lalu dipakai ulang oleh
                 // FilterRows saat tahun/pencarian berubah (tidak difilter dua kali).
                 _jenisRows = _semua
-                    .Where(k => k.JenisKeputusan.Equals(_jenisKeputusan, StringComparison.OrdinalIgnoreCase))
+                    .Where(k => k.JenisKeputusan.Equals(JenisKeputusan, StringComparison.OrdinalIgnoreCase))
                     .ToList();
 
                 var years = _jenisRows
@@ -333,7 +390,8 @@ namespace SuDesApp.Wpf.ViewModels
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Gagal memuat arsip keputusan {Jenis}", _jenisKeputusan);
+                _logger.LogError(ex, "Gagal memuat arsip keputusan {Jenis}", JenisKeputusan);
+                await _messageService.ShowErrorAsync("Gagal memuat arsip: " + ex.Message);
             }
             finally
             {
@@ -362,19 +420,31 @@ namespace SuDesApp.Wpf.ViewModels
                 .OrderByDescending(k => k.Tanggal)
                 .ToList();
 
-            var baris = new System.Collections.Generic.List<KeputusanRow>(filtered.Count);
+            var baris = new List<KeputusanRow>(filtered.Count);
             int no = 1;
             foreach (var item in filtered)
             {
-                baris.Add(new KeputusanRow(item, no++));
+                bool berkasTersedia = _repository.ResolveWordFullPath(item.FileWord) != null;
+                baris.Add(new KeputusanRow(item, no++, berkasTersedia));
             }
             Rows = new ObservableCollection<KeputusanRow>(baris);
-            OnPropertyChanged(nameof(Rows));
 
-            TampilCount = filtered.Count;
-            JumlahLampiran = filtered.Count(k => !string.IsNullOrWhiteSpace(k.FileWord));
+            TampilCount = baris.Count;
+            // KPI menghitung berkas yang benar-benar bisa dibuka, bukan nama
+            // berkas yang tercatat tetapi sudah hilang dari folder arsip.
+            JumlahLampiranTersedia = baris.Count(k => k.BerkasTersedia);
             OnPropertyChanged(nameof(HasRows));
-            UpdateStatusInfo(jenisRows.Count, filtered.Count);
+            UpdateStatusInfo(jenisRows.Count, baris.Count);
+        }
+
+        private void BersihkanFilter()
+        {
+            SearchText = string.Empty;
+
+            if (TahunOptions.Contains("Semua Tahun"))
+            {
+                SelectedTahun = "Semua Tahun";
+            }
         }
 
         private void UpdateStatusInfo(int totalJenis, int tampil)
@@ -395,7 +465,7 @@ namespace SuDesApp.Wpf.ViewModels
         {
             try
             {
-                var vm = _inputFactory(_jenisKeputusan, editData, prefill);
+                var vm = _inputFactory(JenisKeputusan, editData, prefill);
                 if (!string.IsNullOrWhiteSpace(naskahContoh))
                 {
                     await vm.GunakanNaskahContohAsync(naskahContoh).ConfigureAwait(true);
@@ -406,7 +476,7 @@ namespace SuDesApp.Wpf.ViewModels
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Gagal membuka formulir input keputusan {Jenis}", _jenisKeputusan);
+                _logger.LogError(ex, "Gagal membuka formulir input keputusan {Jenis}", JenisKeputusan);
                 await _messageService.ShowErrorAsync("Gagal membuka formulir input: " + ex.Message);
             }
         }
@@ -414,42 +484,23 @@ namespace SuDesApp.Wpf.ViewModels
         private async Task SalinAsync()
         {
             if (SelectedRow == null) return;
-            try
+            var salinan = new DataKeputusan
             {
-                var salinan = new DataKeputusan
-                {
-                    JenisKeputusan = SelectedRow.Data.JenisKeputusan,
-                    Nomor = SelectedRow.Data.Nomor,
-                    Tanggal = SelectedRow.Data.Tanggal,
-                    Tentang = SelectedRow.Data.Tentang,
-                    Keterangan = SelectedRow.Data.Keterangan,
-                    // PERDES: PDF sumber dipakai untuk menyalin halaman naskah ke
-                    // formulir; SK/PERKADES mengabaikan nilai ini (MuatNaskahAwal
-                    // hanya membacanya untuk PERDES) dan berkas tidak ikut tersalin.
-                    FileWord = SelectedRow.Data.FileWord
-                };
-                await BukaFormulirAsync(null, salinan);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Gagal membuka formulir salin keputusan {Jenis}", _jenisKeputusan);
-                await _messageService.ShowErrorAsync("Gagal membuka formulir salin: " + ex.Message);
-            }
+                JenisKeputusan = SelectedRow.Data.JenisKeputusan,
+                Nomor = SelectedRow.Data.Nomor,
+                Tanggal = SelectedRow.Data.Tanggal,
+                Tentang = SelectedRow.Data.Tentang,
+                Keterangan = SelectedRow.Data.Keterangan,
+                // PERDES: PDF sumber dipakai untuk menyalin halaman naskah ke
+                // formulir; SK/PERKADES mengabaikan nilai ini (MuatNaskahAwal
+                // hanya membacanya untuk PERDES) dan berkas tidak ikut tersalin.
+                FileWord = SelectedRow.Data.FileWord
+            };
+            await BukaFormulirAsync(null, salinan);
         }
 
-        private async Task EditAsync()
-        {
-            if (SelectedRow == null) return;
-            try
-            {
-                await BukaFormulirAsync(SelectedRow.Data, null);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Gagal membuka formulir edit keputusan {Jenis}", _jenisKeputusan);
-                await _messageService.ShowErrorAsync("Gagal membuka formulir edit: " + ex.Message);
-            }
-        }
+        private Task EditAsync() =>
+            SelectedRow == null ? Task.CompletedTask : BukaFormulirAsync(SelectedRow.Data, null);
 
         private async Task HapusAsync()
         {
@@ -490,7 +541,7 @@ namespace SuDesApp.Wpf.ViewModels
             {
                 var desaData = await _desaRepository.GetInfoDesaAsync() ?? new DesaData();
                 var dataToPrint = _semua
-                    .Where(k => k.JenisKeputusan.Equals(_jenisKeputusan, StringComparison.OrdinalIgnoreCase) &&
+                    .Where(k => k.JenisKeputusan.Equals(JenisKeputusan, StringComparison.OrdinalIgnoreCase) &&
                                 (!year.HasValue || k.Tanggal.Year == year.Value))
                     .OrderByDescending(k => k.Tanggal)
                     .ToList();
@@ -502,15 +553,15 @@ namespace SuDesApp.Wpf.ViewModels
 
                 var generator = new KeputusanPeraturanGenerator(desaData);
                 using var stream = new MemoryStream();
-                generator.GenerateKeputusanPdf(stream, dataToPrint, _jenisKeputusan, year);
+                generator.GenerateKeputusanPdf(stream, dataToPrint, JenisKeputusan, year);
 
                 string tahunLabel = year?.ToString() ?? "SemuaTahun";
                 string tempPath = await PratinjauPdf
-                    .SimpanAsync((string?)null, stream.ToArray(), $"Arsip_{_jenisKeputusan}_{tahunLabel}")
+                    .SimpanAsync((string?)null, stream.ToArray(), $"Arsip_{JenisKeputusan}_{tahunLabel}")
                     .ConfigureAwait(true);
 
-                var preview = _previewFactory($"{HeaderTitle} {year?.ToString() ?? "Semua Tahun"}", tempPath);
-                _navigation.Navigate(preview);
+                string judul = $"{HeaderTitle} {year?.ToString() ?? "Semua Tahun"}";
+                _navigation.Navigate(_previewFactory(judul, tempPath, () => _navigation.Navigate(this)));
             }
             catch (Exception ex)
             {

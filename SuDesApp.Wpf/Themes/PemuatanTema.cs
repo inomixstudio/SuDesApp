@@ -7,12 +7,15 @@ namespace SuDesApp.Wpf.Themes
     /// <summary>
     /// SATU daftar urutan ResourceDictionary dasar aplikasi.
     ///
-    /// App.xaml memuat kamus yang sama; uji tampilan dan alat render memakai
-    /// daftar ini supaya memuat persis seperti aplikasi berjalan. Sebelumnya
-    /// daftar itu ditulis ulang di tiap harness uji — dan ketika palet warna
-    /// ditambahkan ke App.xaml, harness tetap memuat daftar lamanya. Akibatnya
-    /// uji memuat tema "setengah jadi": sebagian kunci warna tidak ada, dan
-    /// bagian yang seharusnya ikut tema tampil dengan warna bawaan WPF.
+    /// App.xaml menyalin urutan ini (BAML tidak bisa memanggil C#), dan
+    /// <c>TemaKonsistenTests.DaftarKamusDiApp_SamaDenganPemuatanTema</c>
+    /// membandingkan keduanya: menambah kamus di satu tempat tanpa yang lain
+    /// membuat build uji gagal. Itulah gunanya — bukan sebagai pemuat bersama.
+    ///
+    /// Bahaya yang dijaga nyata: ketika palet warna ditambahkan ke App.xaml,
+    /// harness uji pernah tetap memuat daftar lamanya sehingga uji melihat tema
+    /// "setengah jadi" — sebagian kunci warna tidak ada dan bagian yang seharusnya
+    /// ikut tema tampil dengan warna bawaan WPF, tanpa galat apa pun.
     ///
     /// Urutan penting:
     ///   1. PaletTetap — warna yang sengaja tidak mengikuti tema;
@@ -20,8 +23,9 @@ namespace SuDesApp.Wpf.Themes
     ///   3. tema bawaan — warna yang mengikuti tema;
     ///   4. kamus gaya bersama (notifikasi, navigasi, catatan rilis).
     ///
-    /// Uji TemaKonsistenTests menjaga daftar ini tetap sama dengan App.xaml,
-    /// jadi menambah kamus di satu tempat tanpa yang lain akan gagal.
+    /// Satu-satunya pemanggil kode adalah <see cref="Alamat"/>: layanan tema
+    /// membentuk pack URI berkas tema aktif lewat dia, sah dari aplikasi maupun
+    /// dari proses uji.
     /// </summary>
     public static class PemuatanTema
     {
@@ -41,8 +45,5 @@ namespace SuDesApp.Wpf.Themes
         /// <summary>Alamat pack absolut — sah dari aplikasi maupun dari proses uji.</summary>
         public static Uri Alamat(string sumber) =>
             new("pack://application:,,,/SuDesApp;component/" + sumber, UriKind.Absolute);
-
-        public static ResourceDictionary Muat(string sumber) => new() { Source = Alamat(sumber) };
-
     }
 }

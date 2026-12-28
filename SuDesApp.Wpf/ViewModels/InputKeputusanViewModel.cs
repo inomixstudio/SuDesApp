@@ -1,19 +1,15 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
-using SuDesApp.Utilities;
-using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
+using Microsoft.Extensions.Logging;
+using SuDesApp.Data.Models;
+using SuDesApp.Data.Repositories;
+using SuDesApp.Utilities;
+using SuDesApp.Wpf.Mvvm;
 
 namespace SuDesApp.Wpf.ViewModels
 {
@@ -92,7 +88,7 @@ namespace SuDesApp.Wpf.ViewModels
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
             SaveCommand = new AsyncRelayCommand(SaveAsync);
-            CancelCommand = new RelayCommand(() => RequestClose?.Invoke());
+            CancelCommand = new AsyncRelayCommand(CancelAsync);
             PickWordFileCommand = new AsyncRelayCommand(PickFileAsync);
             OpenWordFileCommand = new AsyncRelayCommand(OpenAttachedFileAsync, () => HasStoredOrPickedFile);
             TambahHalamanCommand = new RelayCommand(TambahHalaman);
@@ -163,6 +159,13 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Ada halaman naskah yang berisi — syarat pratinjau dan penerbitan PDF.</summary>
         public bool HasNaskah => HalamanNaskah.Any(h => !string.IsNullOrWhiteSpace(h.Isi));
 
+        /// <summary>
+        /// Sumber berkas arsip yang menang: untuk PERDES yang sudah berisi naskah,
+        /// PDF naskah diterbitkan dan berkas lampiran yang dipilih diabaikan.
+        /// Satu pemilik aturan ini; picker dan penyimpanan memakainya bersama.
+        /// </summary>
+        public bool NaskahMenjadiBerkasArsip => IsPerdes && HasNaskah;
+
         /// <summary>Nama file Word/PDF yang dipilih, atau kosong.</summary>
         public string WordFileDisplay => string.IsNullOrWhiteSpace(_wordFilePath)
             ? (string.IsNullOrWhiteSpace(_pdfFilePath)
@@ -181,7 +184,7 @@ namespace SuDesApp.Wpf.ViewModels
                                              !string.IsNullOrWhiteSpace(_storedFileName);
 
         public AsyncRelayCommand SaveCommand { get; }
-        public RelayCommand CancelCommand { get; }
+        public AsyncRelayCommand CancelCommand { get; }
         public AsyncRelayCommand PickWordFileCommand { get; }
         public AsyncRelayCommand OpenWordFileCommand { get; }
         public RelayCommand TambahHalamanCommand { get; }
@@ -190,6 +193,29 @@ namespace SuDesApp.Wpf.ViewModels
         public RelayCommand TurunkanHalamanCommand { get; }
         public AsyncRelayCommand PratinjauNaskahCommand { get; }
 
+        private List<string> Validate()
+        {
+            var errors = new List<string>();
+            if (string.IsNullOrWhiteSpace(Nomor)) errors.Add("- Nomor wajib diisi.");
+            if (string.IsNullOrWhiteSpace(Tentang)) errors.Add("- Kolom 'Tentang' wajib diisi.");
+            if (string.IsNullOrWhiteSpace(Keterangan)) errors.Add("- Keterangan wajib diisi.");
 
+            if (string.IsNullOrWhiteSpace(Tanggal)) errors.Add("- Tanggal wajib diisi.");
+            else if (ParseDate(Tanggal) == null) errors.Add("- Format tanggal tidak valid (DD-MM-YYYY).");
+
+            return errors;
+        }
+
+        private static DateTime? ParseDate(string value) =>
+            DateTime.TryParseExact(value, "dd-MM-yyyy", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date) ? date : null;
+
+        /// <summary>Label jenis arsip untuk judul dan pesan.</summary>
+        private static string LabelJenis(string jenis) => jenis switch
+        {
+            "PERDES" => "Peraturan Desa",
+            "PERKADES" => "Peraturan Kepala Desa",
+            _ => "Surat Keputusan"
+        };
     }
 }

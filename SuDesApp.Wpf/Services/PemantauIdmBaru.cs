@@ -375,8 +375,10 @@ namespace SuDesApp.Wpf.Services
                 // boleh mengulang lonceng yang sama berkali-kali.
                 if (!_sudahDiumumkan.Add("sertifikat/" + info.BerlakuSampai.Ticks)) return;
 
+                string judul = IdmSertifikatStatus.Judul(status);
+                _notifikasi.HapusPesanLama(judul);
                 _kirimNotifikasi(
-                    IdmSertifikatStatus.Judul(status),
+                    judul,
                     IdmSertifikatStatus.Pesan(status, info.BerlakuSampai, kini),
                     TujuanMenu);
 
@@ -406,8 +408,10 @@ namespace SuDesApp.Wpf.Services
             if (tahunBaru <= tahunTersimpan) return;
             if (!_sudahDiumumkan.Add(kodeDesa + "/" + tahunBaru)) return;
 
+            string judul = JudulNotifikasi(tahunBaru);
+            _notifikasi.HapusPesanLama(judul);
             _kirimNotifikasi(
-                JudulNotifikasi(tahunBaru),
+                judul,
                 PesanNotifikasi(tahunTersimpan, tahunBaru),
                 TujuanMenu);
 

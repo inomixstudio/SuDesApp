@@ -41,6 +41,12 @@ namespace SuDesApp.Wpf.ViewModels
         {
             if (SedangMemuat) return;
 
+            // Permintaan muat ini membaca pengaturan desa terbaru, jadi
+            // penanda "perlu muat ulang" dikonsumsi di awal. Bila pengaturan
+            // berubah lagi saat pemuatan berjalan, handler akan menyalakannya
+            // kembali dan membatalkan token di bawah.
+            _perluMuatUlang = false;
+
             _ctsMuat?.Dispose();
             _ctsMuat = new CancellationTokenSource();
             var ct = _ctsMuat.Token;
@@ -86,6 +92,7 @@ namespace SuDesApp.Wpf.ViewModels
 
                 _provinsi = pencocokan.Rantai.Provinsi.Nama;
                 _kodeDesa = KodeAngka(pencocokan.Rantai.Desa.Kode);
+                string kodeSaatMulai = _kodeDesa;
                 if (_kodeDesa.Length != 10)
                 {
                     KosongkanKonteks();
@@ -96,26 +103,25 @@ namespace SuDesApp.Wpf.ViewModels
                     return;
                 }
 
-                _indeks2025 = null;
-                _indeks2025BerhasilDiperiksa = false;
-                Task? tugasIndeks = null;
-                if (_indeks2025Klien != null)
+                // Data desa lama tidak boleh bertahan setelah desa berganti.
+                // Bandingkan kode yang baru dicocokkan dengan kode pemilik data
+                // yang sedang terpasang; bila berbeda, kosongkan sebelum jaringan
+                // diminta supaya layar tidak pernah menampilkan dua desa.
+                if (!string.Equals(_data?.KodeDesa, _kodeDesa, StringComparison.Ordinal))
                 {
-                    // Indeks2025 berjalan paralel dengan loop tahun (bukan serial).
-                    tugasIndeks = Task.Run(async () =>
-                    {
-                        try
-                        {
-                            _indeks2025 = await _indeks2025Klien.MuatAsync(_kodeDesa);
-                            _indeks2025BerhasilDiperiksa = true;
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogWarning(ex, "Dataset Indeks Desa 2025 tidak dapat dimuat");
-                        }
-                        return Task.CompletedTask;
-                    });
+                    Kosongkan();
                 }
+
+                // Indeks 2025 hanya sah untuk kode desa yang sama. Saat muat
+                // ulang desa yang sama, data lama boleh tetap tampil sampai
+                // penggantinya tiba; saat kode berubah, data itu dibuang.
+                if (!Indeks2025MilikKode)
+                {
+                    _indeks2025 = null;
+                    _indeks2025BerhasilDiperiksa = false;
+                }
+
+                _indeks2025Gagal = false;
 
                 var hasil = new List<HasilIdm>();
                 bool lewatHttp = false;
@@ -125,14 +131,17 @@ namespace SuDesApp.Wpf.ViewModels
 
                 TambahTahapMemuat("Menghubungi situs IDM Kemendesa");
 
-                // Limal tahun dicoba PARALEL: sebelumnya serial 5x (~50 detik bila
-                // lambat). Kini 5 permintaan tahun BERJALAN bersamaan; pencarian
-                // tahun unik tetap via IdmSeriTahun di sisi pemasangan.
+                // Delapan tahun dicoba PARALEL: jendela ini harus melewati
+                // tahun-tahun awal yang belum terbit (seri lama berhenti di 2024)
+                // supaya lima tahun terbit tetap terkumpul. Sebelumnya serial 5x
+                // (~50 detik bila lambat); kini seluruh permintaan berjalan
+                // bersamaan dan pencarian tahun unik tetap via IdmSeriTahun.
                 var tugasTahun = Enumerable.Range(0, TahunDicoba)
                     .Select(i => _klien.MuatAsync(_kodeDesa, tahunAwal - i, ct))
                     .ToList();
                 var semuaMuatan = await Task.WhenAll(tugasTahun);
-                await (tugasIndeks ?? Task.CompletedTask);
+                ct.ThrowIfCancellationRequested();
+                if (!string.Equals(_kodeDesa, kodeSaatMulai, StringComparison.Ordinal)) return;
 
                 foreach (var muatan in semuaMuatan)
                 {
@@ -156,17 +165,38 @@ namespace SuDesApp.Wpf.ViewModels
                     }
                 }
 
+                if (!string.Equals(_kodeDesa, kodeSaatMulai, StringComparison.Ordinal)) return;
+
+                // Tampilkan seri IDM lama lebih dulu; dataset 2025 yang besar
+                // (berkas nasional) tidak boleh menahan angka yang sudah siap.
+                if (hasil.Count > 0)
+                {
+                    TambahTahapMemuat("Menyusun tampilan halaman");
+                    Tampilkan(hasil, lewatHttp);
+                }
+
+                if (!string.Equals(_kodeDesa, kodeSaatMulai, StringComparison.Ordinal)) return;
+
+                if (_indeks2025Klien != null)
+                {
+                    TambahTahapMemuat("Memuat Indeks Desa 2025");
+                    await MuatIndeks2025Async(ct);
+                    ct.ThrowIfCancellationRequested();
+                }
+
                 if (hasil.Count == 0)
                 {
                     PesanStatus = string.Empty;
 
                     if (_indeks2025 != null)
                     {
+                        _data = null;
                         KosongkanKoleksi();
                         _tahunDipilih = 0;
                         Segarkan();
                         PesanGalat = string.Empty;
                         PesanCadangan = "Data Indeks Desa 2025 tersedia. Rincian dan tren IDM lama tidak tersedia untuk desa ini.";
+                        SelesaikanTahapMemuat();
                         DataDiperbarui?.Invoke();
                         return;
                     }
@@ -183,11 +213,13 @@ namespace SuDesApp.Wpf.ViewModels
                             _logger.LogInformation(
                                 "Situs pusat gagal dihubungi — halaman IDM memakai cadangan untuk desa {Kode}.",
                                 _kodeDesa);
+                            SelesaikanTahapMemuat();
                             return;
                         }
 
                         PesanGalat = alasan;
                         Kosongkan();
+                        SelesaikanTahapMemuat();
                         return;
                     }
 
@@ -199,13 +231,22 @@ namespace SuDesApp.Wpf.ViewModels
                                      + "kelurahan umumnya tidak dinilai — atau datanya belum diterbitkan.";
                     }
 
+                    SelesaikanTahapMemuat();
                     return;
                 }
 
-                TambahTahapMemuat("Menyusun tampilan halaman");
-                Tampilkan(hasil, lewatHttp);
+                Segarkan();
                 SelesaikanTahapMemuat();
                 PesanStatus = string.Empty;
+                _perluMuatUlang = false;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // Batal adalah keadaan yang sah, bukan galat. Bila pembatalan
+                // datang dari perubahan desa, handler sudah mengosongkan layar
+                // dan menyalakan PerluMuatUlang; jangan timpa dengan pesan.
+                PesanGalat = string.Empty;
+                PesanStatus = _perluMuatUlang ? string.Empty : "Pemuatan dibatalkan.";
             }
             catch (Exception ex)
             {
@@ -237,6 +278,51 @@ namespace SuDesApp.Wpf.ViewModels
 
             BangunTren();
             TampilkanPilihan();
+        }
+
+        /// <summary>
+        /// Ambil penilaian Indeks Desa 2025 untuk kode desa yang sudah dicocokkan.
+        /// Kegagalan di sini tidak menggagalkan seri IDM lama: kartu 2025 punya
+        /// keadaan sendiri (berhasil / tidak ada di dataset / gagal dimuat).
+        /// Token diteruskan ke klien supaya Batal benar-benar menghentikan unduhan
+        /// berkas nasional yang besar.
+        /// </summary>
+        private async Task MuatIndeks2025Async(CancellationToken ct)
+        {
+            if (_indeks2025Klien is null)
+            {
+                _indeks2025 = null;
+                _indeks2025BerhasilDiperiksa = false;
+                _indeks2025Gagal = false;
+                return;
+            }
+
+            try
+            {
+                var data = await _indeks2025Klien.MuatAsync(_kodeDesa, ct);
+                if (data != null && !string.Equals(data.KodeDesa, _kodeDesa, StringComparison.Ordinal))
+                {
+                    _logger.LogWarning(
+                        "Dataset Indeks Desa 2025 mengembalikan kode {Kembali}, bukan {Diminta}; data tidak dipasang.",
+                        data.KodeDesa, _kodeDesa);
+                    data = null;
+                }
+
+                _indeks2025 = data;
+                _indeks2025BerhasilDiperiksa = true;
+                _indeks2025Gagal = false;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _indeks2025 = null;
+                _indeks2025BerhasilDiperiksa = false;
+                _indeks2025Gagal = true;
+                _logger.LogWarning(ex, "Dataset Indeks Desa 2025 tidak dapat dimuat");
+            }
         }
 
         private void Tampilkan(List<HasilIdm> hasil, bool lewatHttp)
@@ -429,6 +515,7 @@ namespace SuDesApp.Wpf.ViewModels
         {
             _indeks2025 = null;
             _indeks2025BerhasilDiperiksa = false;
+            _indeks2025Gagal = false;
             _kodeDesa = string.Empty;
             Kosongkan();
         }
@@ -467,7 +554,7 @@ namespace SuDesApp.Wpf.ViewModels
                          nameof(JudulSeriLamaTampil), nameof(CatatanTren2025Tampil),
                          nameof(TanggalPembaruanSumberIndeksDesa2025),
                          nameof(DimensiIndeksDesa2025), nameof(RincianSubDimensiIndeksDesa2025),
-                         nameof(SumberIndeksDesa2025),
+                         nameof(SumberIndeksDesa2025), nameof(KeteranganTanpaIndeksDesa2025),
                          nameof(KodeDesaTampil), nameof(TahunTampil), nameof(SkorTampil),
                          nameof(TahunDipilih),
                          nameof(TahunCetakPilihan), nameof(TahunCetakTerpilih),
@@ -477,6 +564,7 @@ namespace SuDesApp.Wpf.ViewModels
                          nameof(IklTampil), nameof(TargetTampil), nameof(SkorMinimalTampil),
                          nameof(PesanTarget), nameof(SumberTampil),
                          nameof(TooltipCetak), nameof(PesanSertifikat), nameof(AdaPesanSertifikat),
+                         nameof(PesanBilah), nameof(AdaPesanBilah), nameof(PesanBilahAdalahPeringatan),
                          nameof(TampilkanKartuKeadaan), nameof(JudulKeadaan), nameof(IsiKeadaan),
                          nameof(AdaGalatDiToolbar), nameof(PesanMenunggu),
                          nameof(AdaPesanTahun), nameof(PesanTahun), nameof(DeretTren),

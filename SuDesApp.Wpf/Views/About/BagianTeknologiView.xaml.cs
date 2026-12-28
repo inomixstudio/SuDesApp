@@ -29,7 +29,7 @@ namespace SuDesApp.Wpf.Views.About
                 {
                     // Komponen milik aplikasi sendiri (mis. SudesPdf) tidak punya
                     // tautan luar: chip-nya tetap tampil sebagai keterangan saja.
-                    if (!string.IsNullOrWhiteSpace(item.Url)) vm.OpenUrlCommand.Execute(item.Url);
+                    if (item.Bertautan) vm.OpenUrlCommand.Execute(item.Url);
                     return;
                 }
             }

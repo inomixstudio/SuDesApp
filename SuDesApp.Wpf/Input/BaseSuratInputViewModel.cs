@@ -286,10 +286,13 @@ namespace SuDesApp.Wpf.Input
             ValidateAlamatFields(errors);
             ValidateSpecificFields(errors);
 
-            if (tglLahir > DateTime.Now)
-                errors.Add("Tanggal lahir tidak boleh di masa depan");
-            else if (tglLahir < new DateTime(1900, 1, 1))
-                errors.Add("Tanggal lahir tidak valid (terlalu lampau)");
+            if (tglLahir != DateTime.MinValue)
+            {
+                if (tglLahir > DateTime.Now)
+                    errors.Add("Tanggal lahir tidak boleh di masa depan");
+                else if (tglLahir < new DateTime(1900, 1, 1))
+                    errors.Add("Tanggal lahir tidak valid (terlalu lampau)");
+            }
 
             if (errors.Count == 0) return true;
 

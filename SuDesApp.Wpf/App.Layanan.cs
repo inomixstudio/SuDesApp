@@ -371,6 +371,10 @@ namespace SuDesApp.Wpf
             // ==== Service dasar WPF ====
             services.AddSingleton<ThemeService>();
             services.AddSingleton<ScreenResolutionService>();
+
+            // Riwayat lonceng lintas sesi: item dan status baca bertahan setelah
+            // aplikasi ditutup, disimpan per pengguna Windows di LocalAppData.
+            services.AddSingleton<SuDesApp.Wpf.Services.RiwayatNotifikasiStore>();
             services.AddSingleton<NotificationService>();
             services.AddSingleton<NavigationService>(sp =>
                 new NavigationService(sp, sp.GetRequiredService<ILogger<NavigationService>>()));
@@ -491,6 +495,7 @@ namespace SuDesApp.Wpf
                 appConfig: sp.GetRequiredService<AppConfig>(),
                 pemantauan: sp.GetRequiredService<SuDesApp.Services.IIdmPemantauanStore>(),
                 sertifikat: sp.GetRequiredService<SuDesApp.Services.IIdmSertifikatStore>(),
+                indeksDesa2025: sp.GetRequiredService<SuDesApp.Services.IIndeksDesa2025Klien>(),
                 dokumenFactory: sp.GetRequiredService<Func<string, string, Action?, DokumenBacaViewModel>>(),
                 penjaga: sp.GetRequiredService<SuDesApp.Services.PenjagaLisensi>()));
 

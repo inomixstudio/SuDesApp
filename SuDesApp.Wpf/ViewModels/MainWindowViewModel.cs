@@ -242,13 +242,32 @@ namespace SuDesApp.Wpf.ViewModels
             ShowCatatanRilisCommand = new AsyncRelayCommand(ShowCatatanRilisAsync);
 
             _ = RefreshGoogleBadgeAsync();
-            _ = LoadVillageInfoAsync();
             // Status IDM dari cadangan terakhir (bila desa ini pernah memuat data).
             _ = SegarkanStatusIdmAsync();
 
+            // Notifikasi awal (data desa contoh, hasil tambalan, sambutan) SENGAJA
+            // tidak dikirim dari constructor: MainWindow baru berlangganan
+            // NotificationAdded setelah VM ini selesai dibuat, sehingga toast dan
+            // ayunan lonceng untuk notifikasi tersebut akan hilang. Pemicunya ada
+            // di MulaiNotifikasiAwal(), dipanggil jendela setelah Loaded.
+        }
+
+        private bool _notifikasiAwalDimulai;
+
+        /// <summary>
+        /// Kirim notifikasi yang hanya boleh muncul setelah jendela siap menerima
+        /// event NotificationAdded. Jangan panggil dari constructor VM: saat itu
+        /// belum ada subscriber, jadi toast/ayunan lonceng hilang tanpa jejak.
+        /// </summary>
+        public void MulaiNotifikasiAwal()
+        {
+            if (_notifikasiAwalDimulai) return;
+            _notifikasiAwalDimulai = true;
+
+            _ = LoadVillageInfoAsync();
+
             // Pembaruan: laporkan hasil tambalan yang baru dipasang (bila ada), lalu
-            // periksa versi terbaru di latar belakang. Pemeriksaan ini sengaja tidak
-            // memblokir aplikasi dan langsung memberi tahu APA yang diperbaiki.
+            // periksa versi terbaru di latar belakang.
             _ = LaporkanHasilTambalanAsync();
             _ = PeriksaPembaruanLatarAsync();
 

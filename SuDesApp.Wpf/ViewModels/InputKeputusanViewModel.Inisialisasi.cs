@@ -1,19 +1,7 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
-using SuDesApp.Utilities;
-using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
+using SuDesApp.Data.Models;
+using SuDesApp.GeneratorPdf;
+using SuDesApp.Wpf.Mvvm;
 
 namespace SuDesApp.Wpf.ViewModels
 {
@@ -64,6 +52,7 @@ namespace SuDesApp.Wpf.ViewModels
             OnPropertyChanged(nameof(HasStoredOrPickedFile));
             ((AsyncRelayCommand)OpenWordFileCommand).RaiseCanExecuteChanged();
             MuatNaskahAwal();
+            CatatKeadaanAwal();
         }
 
         /// <summary>
@@ -78,6 +67,8 @@ namespace SuDesApp.Wpf.ViewModels
             var naskah = NaskahPerdesContoh.Muat(namaBerkas, desa);
             IsiHalamanDariModel(naskah.Halaman);
             InfoNaskah = $"{naskah.Halaman.Count} halaman naskah contoh dimuat. Sunting isi halaman lalu periksa pratinjau PDF.";
+            // Memuat contoh adalah titik awal, bukan suntingan pengguna.
+            CatatKeadaanAwal();
         }
 
 

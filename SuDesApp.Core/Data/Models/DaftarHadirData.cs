@@ -1,5 +1,4 @@
 using System;
-using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -22,17 +21,6 @@ namespace SuDesApp.Data.Models
         public string NoHp { get; set; } = string.Empty;
         public string Alamat { get; set; } = string.Empty;
         public string Keterangan { get; set; } = string.Empty;
-
-        /// <summary>True bila seluruh kolom isian kosong (baris dilewati saat cetak).</summary>
-        public bool IsKosong =>
-            string.IsNullOrWhiteSpace(Nama) &&
-            string.IsNullOrWhiteSpace(JenisKelamin) &&
-            string.IsNullOrWhiteSpace(Jabatan) &&
-            string.IsNullOrWhiteSpace(Nip) &&
-            string.IsNullOrWhiteSpace(Nik) &&
-            string.IsNullOrWhiteSpace(NoHp) &&
-            string.IsNullOrWhiteSpace(Alamat) &&
-            string.IsNullOrWhiteSpace(Keterangan);
     }
 
     /// <summary>

@@ -1,30 +1,16 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
-using SuDesApp.Utilities;
-using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
 using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Extensions.Logging;
+using SuDesApp.Data.Models;
+using SuDesApp.GeneratorPdf;
+using SuDesApp.Wpf.Mvvm;
+using SuDesApp.Wpf.Services;
 
 namespace SuDesApp.Wpf.ViewModels
 {
     public partial class InputKeputusanViewModel : ObservableObject, IJudulHalaman
     {
-        private NaskahPerdes AmbilNaskah() => new()
-        {
-            Judul = Tentang,
-            Halaman = HalamanNaskah.Select(h => h.KeModel()).ToList()
-        };
-
         /// <summary>
         /// Pratinjau naskah yang sedang disunting di jendela terpisah, sehingga
         /// isian formulir dan halaman naskah tidak hilang saat pratinjau ditutup.
@@ -73,15 +59,6 @@ namespace SuDesApp.Wpf.ViewModels
             };
             jendela.ShowDialog();
         }
-
-
-        private static string LabelJenis(string jenis) => jenis switch
-        {
-            "PERDES" => "Peraturan Desa",
-            "PERKADES" => "Peraturan Kepala Desa",
-            _ => "Surat Keputusan"
-        };
-
 
     }
 }

@@ -11,6 +11,8 @@ DataPageFrame
    ├─ ToolbarCard ....... muat ulang, situs pusat, dokumentasi, cetak/PDF
    └─ ScrollViewer ...... gulir vertikal seluruh isi halaman
       └─ StackPanel
+         ├─ KeteranganSumber .... kartu tahun belum terbit + peringatan sertifikat;
+         │                         ikut menggulir, tidak menetap di toolbar
          ├─ (kartu keadaan) ...... HANYA saat belum ada data DAN tidak memuat:
          │                         ikon, judul, sebab, tombol muat, petunjuk
          │                         ke Pengaturan Surat
@@ -35,6 +37,12 @@ membedakan kedua sebab, `IsiKeadaan` untuk kalimatnya, dan tombol
 Baris galat di toolbar (`AdaGalatDiToolbar`) hanya tampil bila halaman
 **sudah** berisi data — mis. muat ulang gagal sementara angka lama tetap
 tampil — sehingga pesan yang sama tidak muncul dua kali.
+
+Kartu tahun yang belum terbit dan peringatan sertifikat situs pusat berada
+di dalam `ScrollViewer` (blok `KeteranganSumber`), bukan di toolbar. Saat
+keduanya menetap, ±90 px tinggi toolbar tidak pernah bisa dipakai isi; sebagai
+bagian alur gulir, keterangan tetap terbaca di awal halaman lalu dilewati
+ketika pengguna turun ke kartu angka dan tabel rincian.
 
 ## Pemilik keadaan
 
@@ -69,3 +77,7 @@ menyembunyikan kartu untuk mengakali tata letak.
 - Tabel rincian tetap menggulir **mendatar** sendiri (`RincianScrollViewer`)
   karena tujuh kolomnya lebih lebar daripada jendela sempit; barisnya tidak
   dipotong, hanya digeser.
+- Isi tabel (bukan kepalanya) menggulir **vertikal** di dalam tinggi maksimum
+  400 px. Kepala kolom berada di luar `ScrollViewer` baris, jadi tetap terlihat
+  saat 55 indikator dibaca; Grid kepala menyisakan 12 px di kanan — lebar
+  scrollbar tema — supaya kolom bintang tetap sejajar dengan baris.

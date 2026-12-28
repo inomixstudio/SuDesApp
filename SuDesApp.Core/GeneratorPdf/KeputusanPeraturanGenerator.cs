@@ -39,7 +39,10 @@ namespace SuDesApp.GeneratorPdf
         private readonly DesaData _desaInfo;
         private readonly string _judulDokumen;
         private readonly int? _tahunFilter;
-        private const int RowsPerPage = 13;
+        // Kapasitas aman lembar F4 330x215 mm: 13 baris tidak muat, sehingga
+        // tabel terpotong ke halaman lanjutan dan sisa baris kosong memenuhi
+        // halaman kedua. Delapan baris data muat di bawah baris kepala tabel.
+        private const int RowsPerPage = 8;
 
         public KeputusanDocument(List<DataKeputusan> data, DesaData desaInfo, string judulDokumen, int? tahunFilter)
         {

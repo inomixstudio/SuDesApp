@@ -151,17 +151,17 @@ PDF ditulis ke folder **TempPDF** yang dikonfigurasi aplikasi
 `TempPdfCleanup` seperti berkas surat. Menyimpan permanen lewat **Ekspor** di
 halaman pratinjau.
 
-Tombol nonaktif selama belum ada data yang dimuat (data desa belum diisi, desa
-belum dikenali dari data wilayah, atau situs pusat tidak terjangkau tanpa
-cadangan). Tanpa data pun laporan tetap bisa dibuat sebagai satu halaman
-keterangan — berguna saat menjelaskan ke pembaca mengapa tidak ada angkanya.
+Tombol nonaktif selama belum ada data seri IDM lama yang dimuat (data desa
+belum diisi, desa belum dikenali dari data wilayah, situs pusat tidak
+terjangkau tanpa cadangan, atau desa hanya punya penilaian Indeks Desa 2025).
+Laporan **tidak** dibuat sebagai halaman keterangan saat data kosong: tombol
+dan tooltip-nya menjelaskan sebabnya di layar.
 
 ## Uji
 
-`SuDesApp.Tests/IdmCetakPdfTests.cs` menjaga:
-
-- angka pusat disalin apa adanya (format koma, status kapital, penambahan dari pusat),
-- seluruh baris indikator ikut tercetak, termasuk baris subtotal,
-- PDF terbentuk (`%PDF`) dan 60 indikator terbagi ke beberapa halaman tanpa galat tata letak,
-- tombol Cetak nonaktif sebelum ada data, lalu membuka pratinjau dengan berkas
-  di folder TempPDF aplikasi.
+Belum ada uji cetak PDF end-to-end untuk halaman ini. Perilaku yang dijaga uji
+saat ini ada di `SuDesApp.Tests/Idm/IdmPilihTahunTests.cs`: tombol Cetak mati
+sebelum data dimuat dan mati lagi setelah desa berubah, dan penilaian 2025
+diuji terpisah dari seri IDM lama. Angka pusat
+dan format teks tetap dipusatkan di `IdmTeks` serta `LaporanIdmBuilder`, tetapi
+keduanya belum punya uji render PDF tersendiri.

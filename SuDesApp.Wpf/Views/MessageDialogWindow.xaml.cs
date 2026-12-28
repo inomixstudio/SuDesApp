@@ -54,7 +54,6 @@ namespace SuDesApp.Wpf.Views
                 dlg.Owner = owner;
             }
 
-            dlg.TitleText.Text = title;
             dlg.MessageText.Text = message;
             dlg.ApplyIcon(icon);
             dlg.ApplyButtons(buttons);

@@ -48,22 +48,17 @@
                 </DockPanel>
             </Border>
 
-            <!-- Baris ikon + judul -->
-            <Grid Grid.Row="1" Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Border Grid.Column="0" x:Name="IconBadge" Width="40" Height="40" CornerRadius="20"
+            <!-- Baris ikon. Judul sudah tampil di title bar; menuliskannya lagi
+                 di sini membuat pembaca layar mendengar "Peringatan" dua kali. -->
+            <Grid Grid.Row="1" Margin="0,0,0,8">
+                <Border x:Name="IconBadge" Width="40" Height="40" CornerRadius="20"
+                        HorizontalAlignment="Left"
                         Background="{DynamicResource PrimaryBrush}">
                     <TextBlock x:Name="IconText" Text="i" FontSize="20"
                                Foreground="{DynamicResource OnPrimaryTextBrush}"
                                FontFamily="{StaticResource AppIconFont}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
-                <TextBlock Grid.Column="1" x:Name="TitleText" Text="Judul" FontSize="15" FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
-                           Margin="12,0,0,0" TextWrapping="Wrap"/>
             </Grid>
 
             <!-- Pesan (dibungkus scroll agar pesan sangat panjang tetap wajar) -->

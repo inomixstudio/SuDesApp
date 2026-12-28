@@ -14,6 +14,18 @@ namespace SuDesApp.Wpf.ViewModels
             var daftar = new List<CatatanRilisEntry>
             {
                 new CatatanRilisEntry(
+                    "Versi 2.16.1 (1 Desember 2026)",
+                    new List<CatatanRilisSubSection>
+                    {
+                        new CatatanRilisSubSection("Perbaikan", new List<string>
+                        {
+                            "Halaman Catatan Rilis kini selalu dibuka di versi terbaru. Sebelumnya, setelah seluruh riwayat dimuat dan halaman digulir ke bawah, kembali ke halaman ini menampilkan potongan kartu lama meski ringkasan menyatakan \"3 dari 44 versi — yang terbaru di atas\" — posisi ScrollViewer yang di-cache tidak ikut di-reset ketika ViewModel baru dipasang.",
+                            "Identitas aplikasi tidak lagi dicetak dua kali di status bar. Teks kiri sekarang menjadi label halaman \"Riwayat rilis aplikasi\"; chip kanan tetap satu-satunya pemilik nama dan versi aplikasi. Pola yang sama di halaman Dokumentasi ikut dibersihkan.",
+                            "Kartu versi tidak lagi menawarkan klik palsu: kursor tangan, efek angkat, border aksen, dan bayangan interaktif dihapus karena kartu ini tidak membuka apa pun. Ikon header juga memakai ikon Catatan Rilis yang sama dengan sidebar, bukan ikon Pembaruan.",
+                            "Perilaku batch versi, tepat satu badge TERBARU, ringkasan yang ikut berubah, tombol yang berhenti setelah seluruh riwayat tampil, dan halaman yang kembali ke atas setelah pindah kemudian kembali kini dijaga CatatanRilisPerilakuTests."
+                        })
+                    }),
+                new CatatanRilisEntry(
                     "Versi 2.16.0 (26 November 2026)",
                     new List<CatatanRilisSubSection>
                     {

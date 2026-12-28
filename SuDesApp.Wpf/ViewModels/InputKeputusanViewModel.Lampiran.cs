@@ -1,19 +1,10 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
-using SuDesApp.Utilities;
-using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
 using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
+using Microsoft.Extensions.Logging;
+using SuDesApp.Data.Models;
+using SuDesApp.GeneratorPdf;
+using SuDesApp.Wpf.Mvvm;
 
 namespace SuDesApp.Wpf.ViewModels
 {
@@ -23,35 +14,30 @@ namespace SuDesApp.Wpf.ViewModels
         private bool HasNewAttachment => !string.IsNullOrWhiteSpace(_wordFilePath) || !string.IsNullOrWhiteSpace(_pdfFilePath);
 
         /// <summary>Menyalin berkas Word/PDF ke folder penyimpanan dan memperbarui kolom FileWord.</summary>
-        private async Task SaveAttachmentAsync(int id, DataKeputusan item)
+        private async Task SaveAttachmentAsync(DataKeputusan item)
         {
-            try
+            string sourcePath = !string.IsNullOrWhiteSpace(_wordFilePath) ? _wordFilePath : _pdfFilePath;
+            string ext = Path.GetExtension(sourcePath);
+            var (fileName, destPath) = _repository.ResolveWordStorage(item.IdBarisExcel, item.JenisKeputusan, item.Nomor, ext);
+            var oldPath = string.IsNullOrWhiteSpace(item.FileWord) ? null : _repository.ResolveWordFullPath(item.FileWord);
+
+            // Ganti berkas hanya setelah salinan selesai; kegagalan tidak
+            // menghilangkan lampiran lama.
+            await GantiBerkasArsipAsync(destPath, sementara =>
+                _fileService.CopyFileAsync(sourcePath, sementara, overwrite: true));
+
+            item.FileWord = fileName;
+            await _repository.UpdateAsync(item); // persist kolom FileWord
+
+            if (oldPath != null && !string.Equals(oldPath, destPath, StringComparison.OrdinalIgnoreCase))
             {
-                string sourcePath = !string.IsNullOrWhiteSpace(_wordFilePath) ? _wordFilePath : _pdfFilePath;
-                var ext = Path.GetExtension(sourcePath) ?? ".docx";
-                var (fileName, destPath) = _repository.ResolveWordStorage(id, item.JenisKeputusan, item.Nomor, ext);
-
-                // Hapus versi lama jika ada dan berbeda dari yang baru.
-                var oldPath = string.IsNullOrWhiteSpace(item.FileWord) ? null : _repository.ResolveWordFullPath(item.FileWord);
-                if (!string.Equals(oldPath, destPath, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(oldPath))
-                {
-                    try { File.Delete(oldPath); } catch { /* berkas lama terkunci — versi baru tetap disalin */ }
-                }
-
-                _fileService.EnsureDirectoryExists(Path.GetDirectoryName(destPath) ?? destPath);
-                await _fileService.CopyFileAsync(sourcePath, destPath, overwrite: true);
-
-                item.FileWord = fileName;
-                await _repository.UpdateAsync(item); // persist kolom FileWord
-                _storedFileName = fileName;
-                _wordFilePath = string.Empty;
-                _pdfFilePath = string.Empty;
+                try { File.Delete(oldPath); }
+                catch (Exception ex) { _logger.LogWarning(ex, "Berkas lampiran lama tidak dapat dihapus: {Path}", oldPath); }
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Gagal menyalin berkas lampiran ke penyimpanan");
-                await _messageService.ShowErrorAsync("Berkas terpilih gagal disalin; data tetap tersimpan.\n\n" + ex.Message);
-            }
+
+            _storedFileName = fileName;
+            _wordFilePath = string.Empty;
+            _pdfFilePath = string.Empty;
         }
 
         /// <summary>
@@ -68,7 +54,7 @@ namespace SuDesApp.Wpf.ViewModels
                 : _repository.ResolveWordFullPath(berkasLama);
 
             _fileService.EnsureDirectoryExists(Path.GetDirectoryName(destPath) ?? destPath);
-            await File.WriteAllBytesAsync(destPath, pdf).ConfigureAwait(true);
+            await GantiBerkasArsipAsync(destPath, sementara => File.WriteAllBytesAsync(sementara, pdf));
 
             item.FileWord = fileName;
             await _repository.UpdateAsync(item); // persist kolom FileWord
@@ -89,25 +75,26 @@ namespace SuDesApp.Wpf.ViewModels
             }
         }
 
-        private List<string> Validate()
+        /// <summary>
+        /// Satu jalur penulisan arsip: tulis ke berkas sementara di folder yang
+        /// sama, lalu ganti tujuan. Kegagalan tidak merusak berkas lama.
+        /// </summary>
+        private async Task GantiBerkasArsipAsync(string destPath, Func<string, Task> tulis)
         {
-            var errors = new List<string>();
-            if (string.IsNullOrWhiteSpace(Nomor)) errors.Add("- Nomor wajib diisi.");
-            if (string.IsNullOrWhiteSpace(Tentang)) errors.Add("- Kolom 'Tentang' wajib diisi.");
-            if (string.IsNullOrWhiteSpace(Keterangan)) errors.Add("- Keterangan wajib diisi.");
-
-            if (string.IsNullOrWhiteSpace(Tanggal)) errors.Add("- Tanggal wajib diisi.");
-            else if (ParseDate(Tanggal) == null) errors.Add("- Format tanggal tidak valid (DD-MM-YYYY).");
-
-            return errors;
+            string tempPath = destPath + ".tmp-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                await tulis(tempPath);
+                File.Move(tempPath, destPath, overwrite: true);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                {
+                    try { File.Delete(tempPath); }
+                    catch (Exception ex) { _logger.LogWarning(ex, "Berkas sementara gagal dihapus: {Path}", tempPath); }
+                }
+            }
         }
-
-        private static DateTime? ParseDate(string value)
-        {
-            return DateTime.TryParseExact(value, "dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.None, out var date) ? date : null;
-        }
-
-
     }
 }

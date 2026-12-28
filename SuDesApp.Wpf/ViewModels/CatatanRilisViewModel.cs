@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using Microsoft.Extensions.Logging;
 using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Utilities;
 
 namespace SuDesApp.Wpf.ViewModels
 {
@@ -22,7 +21,7 @@ namespace SuDesApp.Wpf.ViewModels
     /// <summary>
     /// Entri sub-bagian dalam satu versi catatan rilis.
     /// </summary>
-    public class CatatanRilisSubSection : ObservableObject
+    public class CatatanRilisSubSection
     {
         public string Heading { get; }
         public List<string> Points { get; }
@@ -61,7 +60,7 @@ namespace SuDesApp.Wpf.ViewModels
     /// <summary>
     /// Satu blok versi pada halaman catatan rilis.
     /// </summary>
-    public class CatatanRilisEntry : ObservableObject
+    public class CatatanRilisEntry
     {
         public string VersionText { get; }
         public List<CatatanRilisSubSection> Sections { get; }
@@ -88,16 +87,8 @@ namespace SuDesApp.Wpf.ViewModels
     /// </summary>
     public partial class CatatanRilisViewModel : ObservableObject
     {
-        private readonly ILogger<CatatanRilisViewModel> _logger;
-
         public string Title => "CATATAN RILIS";
         public string Subtitle => "Pembaruan, perbaikan, dan fitur baru dari waktu ke waktu";
-        /// <summary>
-        /// Identitas aplikasi pada statusbar halaman ("Surat Desa V.x.y.z  •  ...") —
-        /// disusun otomatis dari atribut assembly (csproj) oleh <see cref="IdentitasAplikasi"/>,
-        /// sehingga selalu mengikuti versi terbaru tanpa perlu disunting.
-        /// </summary>
-        public string VersionFooter => IdentitasAplikasi.FooterVersi;
 
         /// <summary>
         /// Jumlah kartu versi per batch. Halaman dibuka dengan satu batch (ringkas),
@@ -114,7 +105,9 @@ namespace SuDesApp.Wpf.ViewModels
         public IReadOnlyList<CatatanRilisEntry> SemuaVersi { get; }
 
         /// <summary>Tambah satu batch kartu versi lama (nonaktif saat semua sudah tampil).</summary>
-        public ICommand MuatVersiLamaCommand { get; }
+        public ICommand MuatVersiLamaCommand => _muatVersiLama;
+
+        private readonly RelayCommand _muatVersiLama;
 
         /// <summary>Jumlah versi lama yang belum ditampilkan.</summary>
         public int SisaVersi => SemuaVersi.Count - Entries.Count;
@@ -123,16 +116,15 @@ namespace SuDesApp.Wpf.ViewModels
         public bool AdaSisaVersi => SisaVersi > 0;
 
         /// <summary>
-        /// Ringkasan riwayat ("Menampilkan 3 dari 19 versi…"). Menggantikan baris
-        /// yang dulu mencetak footer versi — teks yang sama sudah tampil di status
-        /// bar di bawah halaman, jadi tidak perlu diulang dua kali.
+        /// Ringkasan riwayat ("Menampilkan 3 dari 19 versi…"). Identitas aplikasi
+        /// tidak diulang di sini; chip status bar adalah satu-satunya pemiliknya.
         /// </summary>
         public string RingkasanRiwayat =>
             $"Menampilkan {Entries.Count} dari {SemuaVersi.Count} versi — yang terbaru di atas.";
 
         public CatatanRilisViewModel(ILogger<CatatanRilisViewModel> logger)
         {
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            if (logger is null) throw new ArgumentNullException(nameof(logger));
 
             SemuaVersi = RiwayatVersi();
 
@@ -143,9 +135,9 @@ namespace SuDesApp.Wpf.ViewModels
                 Entries.Add(entri);
             }
 
-            MuatVersiLamaCommand = new RelayCommand(MuatVersiLama, () => AdaSisaVersi);
+            _muatVersiLama = new RelayCommand(MuatVersiLama, () => AdaSisaVersi);
 
-            _logger.LogInformation(
+            logger.LogInformation(
                 "Catatan rilis dimuat: {Total} versi, {Tampil} kartu ditampilkan (batch {Maks})",
                 SemuaVersi.Count, Entries.Count, MaksKartu);
         }
@@ -153,7 +145,7 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Tambahkan batch versi berikutnya ke <see cref="Entries"/>.</summary>
         private void MuatVersiLama()
         {
-            foreach (var entri in SemuaVersi.Skip(Entries.Count).Take(MaksKartu).ToList())
+            foreach (var entri in SemuaVersi.Skip(Entries.Count).Take(MaksKartu))
             {
                 Entries.Add(entri);
             }
@@ -161,7 +153,7 @@ namespace SuDesApp.Wpf.ViewModels
             OnPropertyChanged(nameof(SisaVersi));
             OnPropertyChanged(nameof(AdaSisaVersi));
             OnPropertyChanged(nameof(RingkasanRiwayat));
-            ((RelayCommand)MuatVersiLamaCommand).RaiseCanExecuteChanged();
+            _muatVersiLama.RaiseCanExecuteChanged();
         }
 
         /// <summary>

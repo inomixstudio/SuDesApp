@@ -24,7 +24,27 @@ namespace SuDesApp.Wpf.ViewModels
     public partial class AboutViewModel : ObservableObject
     {
         private readonly ILogger<AboutViewModel> _logger;
-        private readonly Stopwatch _uptime = Stopwatch.StartNew();
+
+        // Uptime halaman ini mengikuti usia PROSES, bukan usia ViewModel. Halaman
+        // Tentang dibuka dengan VM baru setiap kali, jadi Stopwatch per-VM selalu
+        // kembali ke nol dan pengguna melihat "0 detik" setelah aplikasi berjalan
+        // berjam-jam. Process.StartTime adalah titik mulai yang sama untuk semua VM.
+        private static readonly DateTime WaktuMulaiAplikasi = AmbilWaktuMulaiAplikasi();
+
+        private static DateTime AmbilWaktuMulaiAplikasi()
+        {
+            try
+            {
+                using var proses = Process.GetCurrentProcess();
+                return proses.StartTime;
+            }
+            catch
+            {
+                // StartTime bisa ditolak kebijakan OS; fallback tetap lebih benar
+                // daripada Stopwatch yang mulai saat halaman dibuka.
+                return DateTime.Now;
+            }
+        }
 
         // Identitas resmi dipinjam dari IdentitasAplikasi — sumber kebenaran yang
         // sama dengan status bar, footer Catatan Rilis, dan jendela login, supaya
@@ -284,17 +304,27 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Daftar bagian yang bisa dibuka lewat chip navigasi.</summary>
         public IReadOnlyList<AboutBagianViewModel> Bagian { get; private set; } = null!;
 
-        /// <summary>Bagian yang sedang ditampilkan — menentukan template konten.</summary>
+        /// <summary>
+        /// Bagian yang sedang ditampilkan — menentukan template konten. Setter
+        /// publik agar ListBox/ComboBox dapat memilihnya langsung; seluruh efek
+        /// samping tetap lewat satu pintu, <see cref="PilihBagian"/>.
+        /// </summary>
         public AboutBagianViewModel BagianAktif
         {
             get => _bagianAktif;
-            private set => SetProperty(ref _bagianAktif, value);
+            set
+            {
+                if (value is not null)
+                {
+                    PilihBagian(value);
+                }
+            }
         }
 
-        /// <summary>Dipanggil chip navigasi (code-behind) saat bagian dipilih.</summary>
+        /// <summary>Mengganti bagian aktif dan menyiapkan konten yang dibutuhkan.</summary>
         public void PilihBagian(AboutBagianViewModel bagian)
         {
-            if (ReferenceEquals(bagian, BagianAktif))
+            if (bagian is null || ReferenceEquals(bagian, _bagianAktif))
             {
                 return;
             }
@@ -316,7 +346,7 @@ namespace SuDesApp.Wpf.ViewModels
                 item.IsTerpilih = ReferenceEquals(item, bagian);
             }
 
-            BagianAktif = bagian;
+            SetProperty(ref _bagianAktif, bagian, nameof(BagianAktif));
         }
 
         /// <summary>Daftar teknologi untuk bagian "Teknologi" (ikon + nama + tautan).</summary>
@@ -349,12 +379,17 @@ namespace SuDesApp.Wpf.ViewModels
         public string RuntimeVersi { get; } =
             System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
 
-        /// <summary>Durasi aplikasi berjalan (diperbarui oleh timer di code-behind).</summary>
+        /// <summary>Durasi proses aplikasi berjalan (diperbarui oleh timer di code-behind).</summary>
         public string Uptime
         {
             get
             {
-                var t = _uptime.Elapsed;
+                var t = DateTime.Now - WaktuMulaiAplikasi;
+                if (t < TimeSpan.Zero)
+                {
+                    t = TimeSpan.Zero;
+                }
+
                 return t.TotalHours >= 1
                     ? $"{(int)t.TotalHours} jam {t.Minutes} menit"
                     : t.TotalMinutes >= 1

@@ -136,6 +136,14 @@ namespace SuDesApp.Wpf.ViewModels
             // ulang daftar tanpa batas tanggal.
             if (IsDateFilterEnabled)
             {
+                // Filter baru dinyalakan dan rentangnya masih kosong: isi rentang
+                // bawaan 30 hari supaya centang benar-benar menyaring sesuatu.
+                if (string.IsNullOrWhiteSpace(TanggalMulai) && string.IsNullOrWhiteSpace(TanggalSelesai))
+                {
+                    TanggalMulai = TanggalIsian.KeTeks(DateTime.Now.AddDays(-30));
+                    TanggalSelesai = TanggalIsian.KeTeks(DateTime.Now);
+                }
+
                 await HandleDateChangeAsync();
                 return;
             }

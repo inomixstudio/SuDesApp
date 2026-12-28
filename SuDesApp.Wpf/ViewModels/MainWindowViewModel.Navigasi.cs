@@ -625,8 +625,10 @@ namespace SuDesApp.Wpf.ViewModels
         /// setelah halaman tampil supaya pengguna melihat keadaan "memuat".
         ///
         /// Instance VM disimpan agar tidak memuat ulang data setiap kali halaman
-        /// dibuka — hanya sekali saat aplikasi berjalan. Untuk memuat ulang, pengguna
-        /// bisa menekan tombol "Muat ulang" di halaman tersebut.
+        /// dibuka. Bila desa pada Pengaturan Surat berubah, VM menandai dirinya
+        /// perlu dimuat ulang; halaman yang sama tidak boleh menampilkan data
+        /// desa sebelumnya. Untuk memuat ulang manual, pengguna bisa menekan
+        /// tombol "Muat ulang" di halaman tersebut.
         /// </summary>
         private async Task ShowIdmAsync()
         {
@@ -646,8 +648,15 @@ namespace SuDesApp.Wpf.ViewModels
                 }
                 else
                 {
-                    // Halaman sudah pernah dimuat, tampilkan saja tanpa memuat ulang
+                    // Halaman sudah pernah dimuat. Hanya muat ulang bila desa
+                    // berubah sejak data terakhir dipasang; tanpa pemeriksaan
+                    // ini, VM sesi menampilkan skor desa lama di samping
+                    // identitas desa baru.
                     _navigation.Navigate(_idmViewModel);
+                    if (_idmViewModel.PerluMuatUlang)
+                    {
+                        await _idmViewModel.MuatAsync();
+                    }
                 }
             }
             catch (Exception ex)
@@ -892,7 +901,7 @@ namespace SuDesApp.Wpf.ViewModels
                 {
                     var sp = BuatScopeBertahan();
                     _daftarHadirViewModel = sp.GetRequiredService<DaftarHadirViewModel>();
-                    _daftarHadirViewModel.RequestClose += () => _navigation.ShowDefault();
+                    _daftarHadirViewModel.RequestClose += BukaBeranda;
                 }
 
                 _navigation.Navigate(_daftarHadirViewModel);
@@ -909,6 +918,11 @@ namespace SuDesApp.Wpf.ViewModels
             try
             {
                 var vm = BuatScopeHalaman().GetRequiredService<KeputusanViewModel>();
+
+                // Tab SK/PERDES/PERKADES di dalam halaman juga memindahkan
+                // sorotan sidebar dan judul jendela; tanpa ini keduanya tetap
+                // menyebut jenis lama sampai pengguna mengklik menu lagi.
+                vm.JenisBerubah += jenis => _featureNavigation.TandaiAktifRute("keputusan:" + jenis);
 
                 // Halaman ditampilkan lebih dulu (judul + grid kosong ber-indikator
                 // memuat), baru data dimuat — klik menu terasa langsung merespons
@@ -988,21 +1002,13 @@ namespace SuDesApp.Wpf.ViewModels
         /// saat item diklik). Kunci tujuan dipetakan ke navigasi yang sama dengan
         /// tombol sidebar supaya tidak ada dua jalur ke halaman yang sama.
         /// </summary>
-        public Task BukaTujuanNotifikasiAsync(NotificationItem? item)
-        {
-            if (item == null || string.IsNullOrEmpty(item.TujuanMenu))
-            {
-                return Task.CompletedTask;
-            }
-
-            return item.TujuanMenu switch
-            {
-                "pembaruan" => ShowPembaruanAsync(),
-                "pengaturan-surat" => ShowSettingsAsync(),
-                "idm" => ShowIdmAsync(),
-                _ => Task.CompletedTask
-            };
-        }
+        public Task BukaTujuanNotifikasiAsync(NotificationItem? item) =>
+            TujuanNotifikasi.BukaAsync(
+                item,
+                ShowPembaruanAsync,
+                () => ShowSettingsAsync(),
+                ShowIdmAsync,
+                ShowSinkronAsync);
 
         /// <summary>
         /// Buka halaman Panduan Awal (langkah mengisi data desa, pejabat, dan nomor
@@ -1167,5 +1173,38 @@ namespace SuDesApp.Wpf.ViewModels
         }
 
         private static string MapDisplayToTemplate(string display) => BuatSuratCatalog.ResolveTemplate(display);
+    }
+
+    /// <summary>
+    /// Satu tabel tujuan notifikasi lonceng. Menu, notifikasi, dan penjaga lisensi
+    /// memakai kunci yang sama, jadi pemetaannya tinggal di sini — bukan di
+    /// rangkaian switch yang bisa lupa diperbarui (kasus "sinkron-android":
+    /// baris tampak bisa diklik tetapi tidak membuka apa pun).
+    /// </summary>
+    internal static class TujuanNotifikasi
+    {
+        internal static Task BukaAsync(
+            NotificationItem? item,
+            Func<Task> pembaruan,
+            Func<Task> pengaturanSurat,
+            Func<Task> idm,
+            Func<Task> sinkronAndroid)
+        {
+            if (item is null || string.IsNullOrEmpty(item.TujuanMenu))
+            {
+                return Task.CompletedTask;
+            }
+
+            Func<Task>? halaman = item.TujuanMenu switch
+            {
+                "pembaruan" => pembaruan,
+                "pengaturan-surat" => pengaturanSurat,
+                "idm" => idm,
+                "sinkron-android" => sinkronAndroid,
+                _ => null
+            };
+
+            return halaman?.Invoke() ?? Task.CompletedTask;
+        }
     }
 }

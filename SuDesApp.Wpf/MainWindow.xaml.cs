@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -37,6 +37,7 @@ namespace SuDesApp.Wpf
 
             Loaded += MainWindow_Loaded;
             Closing += MainWindow_Closing;
+            Deactivated += MainWindow_Deactivated;
             KeyDown += MainWindow_KeyDown;
 
             // Grup sidebar (accordion): tinggi kontennya dianimasikan dari kode,
@@ -48,6 +49,7 @@ namespace SuDesApp.Wpf
             // juga ditampilkan sebagai toast singkat di pojok kanan bawah.
             viewModel.Notifications.NotificationAdded += Notifications_NotificationAdded;
             _toastTimer.Tick += (_, _) => SembunyikanToast();
+            PreviewMouseDown += MainWindow_PreviewMouseDown;
 
             // "Keluar" dari sidebar cukup menutup jendela; konfirmasi hanya
             // ditangani satu kali oleh MainWindow_Closing (menghindari dobel prompt).
@@ -62,6 +64,11 @@ namespace SuDesApp.Wpf
         {
             Title = $"SuDesApp — {SessionContext.CurrentUser}";
             _viewModel.UserName = SessionContext.CurrentUser;
+
+            // Notifikasi awal baru dikirim di sini: constructor VM berjalan sebelum
+            // jendela berlangganan NotificationAdded, jadi toast/ayunan lonceng untuk
+            // notifikasi startup akan hilang bila dikirim dari sana.
+            _viewModel.MulaiNotifikasiAwal();
 
             // Ikon tema dipasang lagi saat jendela siap (event TemaBerubah sempat
             // menyala saat konstruksi ThemeService, sebelum jendela ada).
@@ -706,7 +713,10 @@ namespace SuDesApp.Wpf
             // template grup selesai disusun.
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (!GenerasiSama(expander, generasi) || expander.IsExpanded != terbuka) return;
+                if (!GenerasiSama(expander, generasi) || expander.IsExpanded != terbuka)
+                {
+                    return;
+                }
 
                 var konten = CariKontenAccordion(expander);
                 var host = CariHostAccordion(expander);
@@ -744,8 +754,13 @@ namespace SuDesApp.Wpf
                     if (geser is not null) geser.Y = 0d;
                     konten.Visibility = terbuka ? Visibility.Visible : Visibility.Collapsed;
                     host.Visibility = terbuka ? Visibility.Visible : Visibility.Collapsed;
+                    if (terbuka) JadwalkanGulirIsi(expander, konten);
                     return;
                 }
+
+                Action finalkan = () => FinalkanAccordion(
+                    expander, konten, host, geser, terbuka,
+                    () => GenerasiSama(expander, generasi));
 
                 if (terbuka)
                 {
@@ -778,16 +793,6 @@ namespace SuDesApp.Wpf
                     {
                         EasingFunction = new PegasEase { EasingMode = EasingMode.EaseOut }
                     };
-                    animTinggi.Completed += (_, _) =>
-                    {
-                        if (!GenerasiSama(expander, generasi) || !expander.IsExpanded) return;
-                        konten.BeginAnimation(MaxHeightProperty, null);
-                        konten.BeginAnimation(OpacityProperty, null);
-                        geser?.BeginAnimation(TranslateTransform.YProperty, null);
-                        konten.MaxHeight = double.PositiveInfinity;
-                        konten.Opacity = 1d;
-                        if (geser is not null) geser.Y = 0d;
-                    };
                     konten.BeginAnimation(OpacityProperty, animFade);
                     geser?.BeginAnimation(TranslateTransform.YProperty, animGeser);
                 }
@@ -803,18 +808,6 @@ namespace SuDesApp.Wpf
                     {
                         EasingFunction = ease
                     };
-                    animTinggi.Completed += (_, _) =>
-                    {
-                        if (!GenerasiSama(expander, generasi) || expander.IsExpanded) return;
-                        konten.BeginAnimation(MaxHeightProperty, null);
-                        konten.BeginAnimation(OpacityProperty, null);
-                        geser?.BeginAnimation(TranslateTransform.YProperty, null);
-                        konten.Visibility = Visibility.Collapsed;
-                        host.Visibility = Visibility.Collapsed;
-                        konten.MaxHeight = double.PositiveInfinity;
-                        konten.Opacity = 1d;
-                        if (geser is not null) geser.Y = 0d;
-                    };
                     konten.BeginAnimation(MaxHeightProperty, animTinggi);
 
                     var animFade = new DoubleAnimation(opacitySaatIni, 0, durasiFade)
@@ -828,6 +821,10 @@ namespace SuDesApp.Wpf
                     konten.BeginAnimation(OpacityProperty, animFade);
                     geser?.BeginAnimation(TranslateTransform.YProperty, animGeser);
                 }
+
+                // State akhir harus selesai di dispatcher, bukan Timeline.Completed:
+                // clock animasi hanya maju saat jendela dirender.
+                JadwalkanFinalisasiAccordion(Dispatcher, durasiIsi, finalkan);
             }), DispatcherPriority.Loaded);
         }
 
@@ -860,6 +857,110 @@ namespace SuDesApp.Wpf
             var putar = SiapkanTransform<RotateTransform>(chevron);
             AnimasiSederhana(putar, RotateTransform.AngleProperty, sudut, durasi,
                 new PegasEase { EasingMode = EasingMode.EaseOut });
+        }
+
+        /// <summary>
+        /// Selesaikan animasi accordion melalui dispatcher, yang tetap berjalan saat
+        /// jendela tidak dirender. Jangan memakai Timeline.Completed untuk keadaan akhir.
+        /// </summary>
+        internal static void JadwalkanFinalisasiAccordion(
+            Dispatcher dispatcher, TimeSpan durasi, Action finalkan)
+        {
+            var timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher)
+            {
+                Interval = durasi,
+            };
+            timer.Tick += (_, _) =>
+            {
+                timer.Stop();
+                finalkan();
+            };
+            timer.Start();
+        }
+
+        /// <summary>
+        /// Kunci nilai akhir hanya jika permintaan ini masih yang terbaru dan arah
+        /// expander belum berubah. Dipakai untuk buka dan tutup setelah timer berjalan.
+        /// </summary>
+        internal static void FinalkanAccordion(
+            Expander expander,
+            FrameworkElement konten,
+            FrameworkElement host,
+            TranslateTransform? geser,
+            bool terbuka,
+            Func<bool> generasiMasihSama)
+        {
+            if (!generasiMasihSama() || expander.IsExpanded != terbuka) return;
+
+            konten.BeginAnimation(MaxHeightProperty, null);
+            konten.BeginAnimation(OpacityProperty, null);
+            geser?.BeginAnimation(TranslateTransform.YProperty, null);
+            konten.Visibility = terbuka ? Visibility.Visible : Visibility.Collapsed;
+            host.Visibility = terbuka ? Visibility.Visible : Visibility.Collapsed;
+            konten.MaxHeight = double.PositiveInfinity;
+            konten.Opacity = 1d;
+            if (geser is not null) geser.Y = 0d;
+            if (terbuka) JadwalkanGulirIsi(expander, konten);
+        }
+
+        /// <summary>
+        /// Tunda perhitungan scroll sampai layout berikutnya menuntukkan tinggi isi
+        /// yang baru dibuka. Dipanggil dari jalur animasi (setelah selesai) dan dari
+        /// jalur tanpa animasi — di jalur itu isi baru saja menjadi Visible, jadi
+        /// ActualHeight masih 0 kalau dihitung saat itu juga.
+        /// </summary>
+        private static void JadwalkanGulirIsi(FrameworkElement grup, FrameworkElement isi)
+        {
+            grup.Dispatcher.BeginInvoke(
+                new Action(() => GulirIsiKeDalamView(grup, isi)),
+                DispatcherPriority.Loaded);
+        }
+
+        /// <summary>
+        /// Gulir sidebar supaya isi grup yang baru dibuka benar-benar terlihat.
+        /// Tanpa ini grup terakhir sidebar tampak "tidak melakukan apa-apa":
+        /// header-nya mepet di tepi bawah jendela dan daftar anaknya digambar di
+        /// bawah tepi itu — persis yang dialami menu Tema (12 baris) sehingga
+        /// pilihan yang baru dibuka terpotong dari layar. Header grup tidak boleh
+        /// ikut terdorong keluar, jadi geseran dibatasi posisi header.
+        /// Scroll instan: aturan gerak hanya mengizinkan Opacity/RenderTransform
+        /// dianimasikan, dan ScrollToVerticalOffset tidak keduanya.
+        /// </summary>
+        internal static void GulirIsiKeDalamView(FrameworkElement grup, FrameworkElement isi)
+        {
+            var scroll = CariAncestorScrollViewer(grup);
+            if (scroll is null || scroll.ViewportHeight <= 0 || isi.ActualHeight <= 0)
+            {
+                return;
+            }
+
+            double bawah = isi.TransformToVisual(scroll).Transform(new Point(0, isi.ActualHeight)).Y;
+            double atas = grup.TransformToVisual(scroll).Transform(new Point(0, 0)).Y;
+            double geser = HitungGeserIsi(bawah, atas, scroll.ViewportHeight);
+            if (geser <= 1d) return;
+
+            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + geser);
+        }
+
+        /// <summary>
+        /// Seberapa jauh konten harus digeser ke bawah supaya dasar isi grup yang
+        /// baru dibuka terlihat, tanpa mendorong header grup keluar viewport.
+        /// Dipisah dari pohon visual supaya aturannya bisa diuji langsung.
+        /// </summary>
+        internal static double HitungGeserIsi(double bawahIsi, double atasGrup, double tinggiViewport)
+        {
+            double kurang = bawahIsi - tinggiViewport;
+            if (kurang <= 1d) return 0d;
+            return Math.Min(kurang, Math.Max(0d, atasGrup));
+        }
+
+        private static ScrollViewer? CariAncestorScrollViewer(DependencyObject dari)
+        {
+            for (var n = VisualTreeHelper.GetParent(dari); n is not null; n = VisualTreeHelper.GetParent(n))
+            {
+                if (n is ScrollViewer scroll) return scroll;
+            }
+            return null;
         }
 
         /// <summary>Cari turunan pertama bernama <paramref name="nama"/> di pohon visual.</summary>

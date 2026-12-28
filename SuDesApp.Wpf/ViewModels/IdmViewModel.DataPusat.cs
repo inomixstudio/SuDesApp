@@ -34,19 +34,35 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private HasilIdm? Hasil => _data?.Seri.Cari(_tahunDipilih);
 
-        public bool AdaData => Hasil != null || _indeks2025 != null;
+        /// <summary>
+        /// Penilaian 2025 hanya sah bila kode desanya sama dengan desa yang
+        /// sedang dipilih. Ini pengaman terakhir bila data lama sempat bertahan
+        /// sebelum pemuatan berikutnya selesai.
+        /// </summary>
+        private IndeksDesa2025? Indeks2025Tampil =>
+            _indeks2025 is { } data
+            && string.Equals(data.KodeDesa, _kodeDesa, StringComparison.Ordinal)
+                ? data
+                : null;
 
-        public bool AdaDataIdm => Hasil != null;
+        private bool Indeks2025MilikKode => Indeks2025Tampil != null;
 
-        public bool AdaIndeksDesa2025 => _indeks2025 != null;
+        private bool DataMilikKode =>
+            _data is { } data && string.Equals(data.KodeDesa, _kodeDesa, StringComparison.Ordinal);
 
-        public string SkorTotalIndeksDesa2025 => _indeks2025?.TotalSkor.ToString(CultureInfo.InvariantCulture) ?? "—";
+        public bool AdaData => (Hasil != null && DataMilikKode) || Indeks2025Tampil != null;
 
-        public string NilaiIndeksDesa2025 => _indeks2025 == null
+        public bool AdaDataIdm => Hasil != null && DataMilikKode;
+
+        public bool AdaIndeksDesa2025 => Indeks2025Tampil != null;
+
+        public string SkorTotalIndeksDesa2025 => Indeks2025Tampil?.TotalSkor.ToString(CultureInfo.InvariantCulture) ?? "—";
+
+        public string NilaiIndeksDesa2025 => Indeks2025Tampil is not { } indeks
             ? "—"
-            : _indeks2025.NilaiIndeks.ToString("0.00", CultureInfo.GetCultureInfo("id-ID")) + "%";
+            : indeks.NilaiIndeks.ToString("0.00", CultureInfo.GetCultureInfo("id-ID")) + "%";
 
-        public string StatusIndeksDesa2025 => _indeks2025?.Status ?? "—";
+        public string StatusIndeksDesa2025 => Indeks2025Tampil?.Status ?? "—";
 
         /// <summary>
         /// Judul bagian riwayat IDM lama pada ringkasan. Tampil hanya ketika
@@ -62,7 +78,7 @@ namespace SuDesApp.Wpf.ViewModels
         /// grafik IDM lama, jadi penilaian 2025 disebut terpisah. Kosong bila
         /// dataset 2025 tidak memuat desa ini.
         /// </summary>
-        public string CatatanTren2025Tampil => _indeks2025 == null
+        public string CatatanTren2025Tampil => Indeks2025Tampil == null
             ? string.Empty
             : "Penilaian 2025 memakai Indeks Desa (enam dimensi) dan ditampilkan pada ringkasan — seri IDM lama"
               + (Hasil == null
@@ -70,11 +86,11 @@ namespace SuDesApp.Wpf.ViewModels
                   : " berakhir di tahun " + TahunTerbitTerbaru.ToString(CultureInfo.InvariantCulture) + ".");
 
         /// <summary>Tanggal perubahan dataset menurut header Last-Modified dari sumber.</summary>
-        public string TanggalPembaruanSumberIndeksDesa2025 => _indeks2025?.TanggalPembaruanSumber is { } tanggal
+        public string TanggalPembaruanSumberIndeksDesa2025 => Indeks2025Tampil?.TanggalPembaruanSumber is { } tanggal
             ? "Pembaruan sumber: " + tanggal.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("id-ID"))
-            : "Tanggal pembaruan sumber tidak tersedia.";
+            : string.Empty;
 
-        public IReadOnlyList<DimensiIndeksDesa2025> DimensiIndeksDesa2025 => _indeks2025 is not { } data
+        public IReadOnlyList<DimensiIndeksDesa2025> DimensiIndeksDesa2025 => Indeks2025Tampil is not { } data
             ? Array.Empty<DimensiIndeksDesa2025>()
             : new[]
             {
@@ -88,11 +104,43 @@ namespace SuDesApp.Wpf.ViewModels
 
         /// <summary>Skor 13 sub-dimensi sebagaimana diterbitkan dataset resmi 2025.</summary>
         public IReadOnlyList<SubDimensiIndeksDesa2025> RincianSubDimensiIndeksDesa2025 =>
-            _indeks2025?.SubDimensi ?? System.Array.Empty<SubDimensiIndeksDesa2025>();
+            Indeks2025Tampil?.SubDimensi ?? System.Array.Empty<SubDimensiIndeksDesa2025>();
 
-        public string SumberIndeksDesa2025 => "Sumber: Dataset Indeks Desa 2025 — Kementerian Desa PDT (Satu Data Indonesia).";
+        public string SumberIndeksDesa2025 => Indeks2025Tampil == null
+            ? string.Empty
+            : "Sumber: Dataset Indeks Desa 2025 — Kementerian Desa PDT (Satu Data Indonesia).";
 
-        public string NamaDesaTampil => Hasil?.Identitas?.Desa is { Length: > 0 } nama
+        /// <summary>
+        /// Keterangan kartu 2025 saat datanya tidak tampil. Membedakan tiga sebab:
+        /// dataset belum diperiksa, gagal dimuat, dan kode desa memang tidak ada.
+        /// Kalimat lama menyatukan ketiganya sebagai "mungkin tidak ada / offline",
+        /// sehingga pengguna terus menekan Muat ulang untuk masalah yang bukan jaringan.
+        /// </summary>
+        public string KeteranganTanpaIndeksDesa2025
+        {
+            get
+            {
+                if (Indeks2025Tampil != null) return string.Empty;
+                if (_indeks2025Klien is null)
+                {
+                    return "Dataset Indeks Desa 2025 tidak tersedia pada pemasangan ini.";
+                }
+                if (_indeks2025Gagal)
+                {
+                    return "Dataset Indeks Desa 2025 gagal dimuat. Periksa sambungan lalu tekan Muat ulang — "
+                           + "seri IDM lama tetap dapat ditampilkan.";
+                }
+                if (!_indeks2025BerhasilDiperiksa)
+                {
+                    return "Dataset Indeks Desa 2025 belum diperiksa. Tekan Muat ulang untuk mengambil data resmi.";
+                }
+                return "Kode desa " + _kodeDesa
+                       + " tidak ditemukan dalam dataset Indeks Desa 2025. Ini bukan masalah sambungan; "
+                       + "desa ini belum masuk penetapan 2025.";
+            }
+        }
+
+        public string NamaDesaTampil => DataMilikKode && (Hasil?.Identitas?.Desa is { Length: > 0 } nama)
             ? nama
             : _namaDesa.Length > 0 ? _namaDesa : "—";
 
@@ -101,7 +149,7 @@ namespace SuDesApp.Wpf.ViewModels
         {
             get
             {
-                if (Hasil?.Identitas is { } id)
+                if (DataMilikKode && Hasil?.Identitas is { } id)
                 {
                     var bagian = new[] { id.Kecamatan, id.Kabupaten, id.Provinsi }
                         .Where(x => !string.IsNullOrWhiteSpace(x));
@@ -130,12 +178,12 @@ namespace SuDesApp.Wpf.ViewModels
             {
                 if (Hasil is not { } hasil)
                 {
-                    return _indeks2025 != null ? "Penilaian tahun 2025 · Indeks Desa" : "—";
+                    return Indeks2025Tampil != null ? "Penilaian tahun 2025 · Indeks Desa" : "—";
                 }
 
                 string teks = "Penilaian tahun "
                               + hasil.Ringkasan.Tahun.ToString(CultureInfo.InvariantCulture);
-                return _indeks2025 != null ? teks + " · seri IDM lama" : teks;
+                return Indeks2025Tampil != null ? teks + " · seri IDM lama" : teks;
             }
         }
 
@@ -191,7 +239,7 @@ namespace SuDesApp.Wpf.ViewModels
                 // Penilaian 2025 tampil lewat Indeks Desa → label bagian ini
                 // disebut "seri IDM lama" supaya tidak terbaca sebagai anggapan
                 // bahwa 2024 adalah penilaian terbaru yang ada.
-                string teks = (_indeks2025 != null
+                string teks = (Indeks2025Tampil != null
                         ? "Data terbaru seri IDM lama: "
                         : "Data terbaru yang terbit: ")
                                + terbit.Value.ToString(CultureInfo.InvariantCulture);
@@ -253,11 +301,11 @@ namespace SuDesApp.Wpf.ViewModels
                 {
                     // Penilaian 2025 sudah tampil lewat dataset resmi Indeks Desa
                     // → tahun itu jangan disebut "belum diterbitkan pusat".
-                    if (_indeks2025 != null && tahun == 2025) continue;
+                    if (Indeks2025Tampil != null && tahun == 2025) continue;
                     belum.Add(tahun.ToString(CultureInfo.InvariantCulture));
                 }
 
-                if (_indeks2025 != null)
+                if (Indeks2025Tampil != null)
                 {
                     return "Seri IDM lama (IKS/IKE/IKL) terakhir terbit tahun "
                            + tampil.ToString(CultureInfo.InvariantCulture)
@@ -302,10 +350,12 @@ namespace SuDesApp.Wpf.ViewModels
             get
             {
                 if (Hasil == null) return string.Empty;
-                if (_indeks2025 != null)
+                if (Indeks2025Tampil != null)
                     return "Kepmendesa PDT menetapkan status desa tahun 2025. Penilaian Indeks Desa enam dimensi tersedia di bagian atas; riwayat IDM lama tetap ditampilkan terpisah.";
+                if (_indeks2025Gagal)
+                    return "Kepmendesa PDT menetapkan status desa tahun 2025. Dataset Indeks Desa nasional gagal dimuat; muat ulang saat sambungan stabil.";
                 if (!_indeks2025BerhasilDiperiksa)
-                    return "Kepmendesa PDT menetapkan status desa tahun 2025. Dataset Indeks Desa nasional belum berhasil dimuat; muat ulang saat tersambung ke internet.";
+                    return "Kepmendesa PDT menetapkan status desa tahun 2025. Dataset Indeks Desa nasional belum diperiksa; muat ulang untuk mengambilnya.";
                 return "Kepmendesa PDT menetapkan status desa tahun 2025. Dataset nasional telah diperiksa, tetapi tidak memuat kode desa ini.";
             }
         }
@@ -358,6 +408,9 @@ namespace SuDesApp.Wpf.ViewModels
         public ICommand BatalCommand { get; }
 
         public ICommand BukaSitusCommand { get; }
+
+        /// <summary>Jalan keluar dari keadaan kosong: buka bagian Data Desa.</summary>
+        public ICommand BukaPengaturanDesaCommand { get; }
 
         public ICommand BukaDokumentasiIndeksDesaCommand { get; }
 
@@ -467,7 +520,7 @@ namespace SuDesApp.Wpf.ViewModels
                            + "tahun lain — untuk dilampirkan pada laporan desa";
                 }
 
-                if (_indeks2025 != null)
+                if (Indeks2025Tampil != null)
                 {
                     return "Desa ini hanya punya penilaian Indeks Desa 2025 (enam dimensi), "
                            + "sedangkan laporan PDF memuat ringkasan dan rincian indikator seri IDM lama "

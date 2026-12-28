@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using SuDesApp;
 using SuDesApp.ControlSurat;
@@ -24,7 +26,7 @@ namespace SuDesApp.Tests.Idm;
 /// </summary>
 public sealed class IdmPilihTahunTests
 {
-    private const string KodeDesa = "3215192005"; // Karangtanjung, Lemahabang, Karawang
+    private static string KodeDesa => "3215192005"; // Karangtanjung, Lemahabang, Karawang
 
     [Fact]
     public async Task Memilih_tahun_mengganti_ringkasan_dan_rincian_indikator()
@@ -64,10 +66,174 @@ public sealed class IdmPilihTahunTests
         Assert.Equal(2, vm.Indikator.Count);
     }
 
+    [Fact]
+    public async Task Indeks_2025_memakai_kode_desa_dan_menampilkan_skor_resmi()
+    {
+        var klien = new Indeks2025Palsu(Indeks2025(KodeDesa, 100, 100, 100, 100, 42, 42));
+        var vm = BuatViewModel(indeks2025: klien);
+
+        await vm.MuatAsync();
+
+        Assert.True(vm.AdaIndeksDesa2025);
+        Assert.Equal("484", vm.SkorTotalIndeksDesa2025);
+        Assert.Equal("76,22%", vm.NilaiIndeksDesa2025);
+        Assert.Equal("Maju", vm.StatusIndeksDesa2025);
+        Assert.Equal(KodeDesa, klien.KodeTerakhir);
+        Assert.True(klien.TokenTerakhir.CanBeCanceled);
+        Assert.Equal("Pembaruan sumber: 6 Maret 2026", vm.TanggalPembaruanSumberIndeksDesa2025);
+    }
+
+    [Fact]
+    public async Task Indeks_2025_yang_tidak_memuat_kode_desa_memberi_alasan_bukan_galat_jaringan()
+    {
+        var vm = BuatViewModel(indeks2025: new Indeks2025Palsu(null));
+
+        await vm.MuatAsync();
+
+        Assert.False(vm.AdaIndeksDesa2025);
+        Assert.Contains("tidak ditemukan", vm.KeteranganTanpaIndeksDesa2025);
+        Assert.DoesNotContain("internet", vm.KeteranganTanpaIndeksDesa2025, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(string.Empty, vm.SumberIndeksDesa2025);
+        Assert.Equal(string.Empty, vm.TanggalPembaruanSumberIndeksDesa2025);
+    }
+
+    [Fact]
+    public async Task Indeks_2025_yang_gagal_dimuat_tidak_menghapus_seri_idm_lama()
+    {
+        var vm = BuatViewModel(indeks2025: new Indeks2025Palsu(null, new HttpRequestException("mati")));
+
+        await vm.MuatAsync();
+
+        Assert.True(vm.AdaDataIdm);
+        Assert.True(vm.AdaData);
+        Assert.False(vm.AdaIndeksDesa2025);
+        Assert.Contains("gagal dimuat", vm.KeteranganTanpaIndeksDesa2025);
+        Assert.DoesNotContain("tidak ditemukan", vm.KeteranganTanpaIndeksDesa2025);
+    }
+
+    [Fact]
+    public async Task Peringatan_sertifikat_menggantikan_bilah_tanpa_enkripsi()
+    {
+        // Data datang lewat HTTP dan catatan sertifikat menyatakan kedaluwarsa:
+        // kartu sertifikat sudah menyebut jalur tanpa enkripsi, jadi bilah atas
+        // tidak boleh mengulang kalimat yang sama.
+        var vm = BuatViewModel(
+            klien: new KlienIdmPalsu(lewatHttp: true),
+            sertifikat: new SertifikatPalsu(new IdmSertifikatCatatan
+            {
+                BerlakuSampai = new DateTime(2026, 8, 16),
+            }));
+
+        await vm.MuatAsync();
+
+        Assert.True(vm.AdaPeringatanSumber);
+        Assert.True(vm.AdaPesanSertifikat);
+        Assert.Equal(string.Empty, vm.PesanBilah);
+        Assert.False(vm.AdaPesanBilah);
+
+        // Tanpa catatan sertifikat, bilah sumber tetap tampil.
+        var tanpaSertifikat = BuatViewModel(klien: new KlienIdmPalsu(lewatHttp: true));
+        await tanpaSertifikat.MuatAsync();
+
+        Assert.Contains("tanpa enkripsi", tanpaSertifikat.PesanBilah);
+        Assert.True(tanpaSertifikat.AdaPesanBilah);
+    }
+
+    [Fact]
+    public async Task Perubahan_desa_membuang_data_lama_dan_meminta_muat_ulang()
+    {
+        var (vm, pengaturan, repo, dbPath) = BuatHarness(klien: new KlienIdmMengikutiKode());
+        await SiapkanTabelInfoDesaAsync(dbPath);
+
+        await vm.MuatAsync();
+        Assert.True(vm.AdaDataIdm);
+        Assert.True(vm.CetakCommand.CanExecute(null));
+        Assert.Equal("KARANGTANJUNG", vm.NamaDesaTampil);
+
+        var desaBaru = new DesaData
+        {
+            NamaDesa = "Lemahabang",
+            Kecamatan = "Lemahabang",
+            Kabupaten = "Karawang",
+        };
+        repo.Desa = desaBaru;
+
+        // Jalur nyata: Simpan pada Pengaturan Surat memicu event pengaturan.
+        await pengaturan.SaveSettingsAsync(desaBaru);
+
+        Assert.True(vm.PerluMuatUlang);
+        Assert.False(vm.AdaData);
+        Assert.False(vm.AdaDataIdm);
+        Assert.False(vm.AdaIndeksDesa2025);
+        Assert.False(vm.CetakCommand.CanExecute(null));
+        Assert.Equal(string.Empty, vm.KodeDesaAktif);
+        Assert.Equal("Lemahabang", vm.NamaDesaTampil);
+
+        await vm.MuatAsync();
+
+        Assert.False(vm.PerluMuatUlang);
+        Assert.True(vm.AdaDataIdm);
+        Assert.Equal("3215192007", vm.KodeDesaAktif);
+        Assert.Equal("LEMAHABANG", vm.NamaDesaTampil);
+        Assert.True(vm.CetakCommand.CanExecute(null));
+    }
+
+    private static async Task SiapkanTabelInfoDesaAsync(string dbPath)
+    {
+        await using var connection = new SqliteConnection($"Data Source={dbPath}");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TABLE IF NOT EXISTS InfoDesa (
+                NamaDesa TEXT,
+                Kecamatan TEXT,
+                Kabupaten TEXT,
+                Alamat TEXT,
+                Kodepos TEXT,
+                KepalaDesa TEXT,
+                SekretarisDesa TEXT,
+                NamaCamat TEXT,
+                NipCamat TEXT,
+                GolCamat TEXT
+            );
+            """;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static IndeksDesa2025 Indeks2025(
+        string kodeDesa, int layananDasar, int sosial, int ekonomi, int lingkungan, int aksesibilitas, int tataKelola) =>
+        new(
+            kodeDesa,
+            "KARANGTANJUNG",
+            "LEMAHABANG",
+            "KARAWANG",
+            "JAWA BARAT",
+            layananDasar,
+            sosial,
+            ekonomi,
+            lingkungan,
+            aksesibilitas,
+            tataKelola,
+            Array.Empty<SubDimensiIndeksDesa2025>())
+        {
+            TanggalPembaruanSumber = new DateTimeOffset(2026, 3, 6, 0, 0, 0, TimeSpan.Zero),
+        };
+
     private static IdmViewModel BuatViewModel(
         IIdmKemendesaKlien? klien = null,
         IIdmPemantauanStore? pemantauan = null,
-        IIdmSimpananStore? simpanan = null)
+        IIdmSimpananStore? simpanan = null,
+        IIndeksDesa2025Klien? indeks2025 = null,
+        IIdmSertifikatStore? sertifikat = null) =>
+        BuatHarness(klien, pemantauan, simpanan, indeks2025, sertifikat).Vm;
+
+    private static (IdmViewModel Vm, SettingsManager Pengaturan, DesaRepoPalsu Repo, string DbPath)
+        BuatHarness(
+            IIdmKemendesaKlien? klien = null,
+            IIdmPemantauanStore? pemantauan = null,
+            IIdmSimpananStore? simpanan = null,
+            IIndeksDesa2025Klien? indeks2025 = null,
+            IIdmSertifikatStore? sertifikat = null)
     {
         var desa = new DesaData
         {
@@ -78,11 +244,12 @@ public sealed class IdmPilihTahunTests
 
         string tmp = Path.Combine(Path.GetTempPath(), "sudesapp-idm-pilih-tahun");
         Directory.CreateDirectory(tmp);
+        string db = Path.Combine(tmp, $"desa-{Guid.NewGuid():N}.db");
         string cfg = Path.Combine(tmp, $"appsettings-{Guid.NewGuid():N}.json");
         File.WriteAllText(cfg, $$"""
         {
           "AppConfig": {
-            "databaseConnectionString": "Data Source={{Path.Combine(tmp, "desa.db").Replace('\\', '/')}}",
+            "databaseConnectionString": "Data Source={{db.Replace('\\', '/')}}",
             "templateFolder": "{{Path.Combine(tmp, "Templates").Replace('\\', '/')}}",
             "tempPdfFolder": "{{Path.Combine(tmp, "TempPDF").Replace('\\', '/')}}",
             "pdfOutputPath": "{{Path.Combine(tmp, "Output").Replace('\\', '/')}}"
@@ -90,37 +257,50 @@ public sealed class IdmPilihTahunTests
         }
         """);
 
-        var pengaturan = new SettingsManager(new DesaRepoPalsu(desa), new AppConfig(cfg));
+        var repo = new DesaRepoPalsu(desa);
+        var pengaturan = new SettingsManager(repo, new AppConfig(cfg));
         var wilayah = new WilayahDataStore(
             NullLogger<WilayahDataStore>.Instance,
             Path.Combine(AppContext.BaseDirectory, "Data", "Wilayah", "wilayah.tsv.gz"));
 
-        return new IdmViewModel(
+        var vm = new IdmViewModel(
             pengaturan,
             wilayah,
             klien ?? new KlienIdmPalsu(),
             NullLogger<IdmViewModel>.Instance,
             () => new DateTime(2026, 10, 30, 9, 0, 0),
             simpanan: simpanan,
-            pemantauan: pemantauan);
+            pemantauan: pemantauan,
+            indeksDesa2025: indeks2025,
+            sertifikat: sertifikat);
+
+        return (vm, pengaturan, repo, db);
     }
 
     private sealed class DesaRepoPalsu : IDesaRepository
     {
-        private readonly DesaData _desa;
+        public DesaRepoPalsu(DesaData desa) => Desa = desa;
 
-        public DesaRepoPalsu(DesaData desa) => _desa = desa;
+        public DesaData Desa { get; set; }
 
         public Task InitializeAsync() => Task.CompletedTask;
 
         public Task<DesaData> GetInfoDesaAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(_desa);
+            Task.FromResult(Desa);
 
-        public Task UpdateInfoDesaAsync(DesaData desaData) => Task.CompletedTask;
+        public Task UpdateInfoDesaAsync(DesaData desaData)
+        {
+            Desa = desaData;
+            return Task.CompletedTask;
+        }
 
-        public Task SaveInfoDesaAsync(DesaData desaData) => Task.CompletedTask;
+        public Task SaveInfoDesaAsync(DesaData desaData)
+        {
+            Desa = desaData;
+            return Task.CompletedTask;
+        }
 
-        public Task<DesaData> GetInfoDesaFromCacheAsync() => Task.FromResult(_desa);
+        public Task<DesaData> GetInfoDesaFromCacheAsync() => Task.FromResult(Desa);
 
         public Task InvalidateCacheAsync() => Task.CompletedTask;
     }
@@ -266,9 +446,61 @@ public sealed class IdmPilihTahunTests
         Assert.Single(vm.Indikator);
     }
 
+    /// <summary>Identitas mengikuti kode desa yang diminta, seperti situs pusat.</summary>
+    private sealed class KlienIdmMengikutiKode : IIdmKemendesaKlien
+    {
+        public Task<MuatanIdm> MuatAsync(string kodeDesa, int tahun, CancellationToken ct = default)
+        {
+            if (tahun != 2024)
+            {
+                return Task.FromResult(MuatanIdm.Kosong("ID Desa tidak ditemukan"));
+            }
+
+            string nama = kodeDesa == "3215192007" ? "LEMAHABANG" : "KARANGTANJUNG";
+            var hasil = new HasilIdm(
+                new RingkasanIdm(2024, 0.7444, "MAJU", "MANDIRI", 0.8, 0.0556, 0.68, 0.75, 0.80),
+                new IdentitasIdm("JAWA BARAT", "KARAWANG", "LEMAHABANG", nama, kodeDesa),
+                new List<BarisIdm>
+                {
+                    new(1, "IKS", "Indikator 2024-A", "4", null, null, null, false),
+                });
+            return Task.FromResult(new MuatanIdm(StatusMuatIdm.Berhasil, hasil, string.Empty));
+        }
+    }
+
+    /// <summary>Klien 2025 yang dapat berhasil, tidak menemukan kode, atau gagal.</summary>
+    private sealed class Indeks2025Palsu : IIndeksDesa2025Klien
+    {
+        private readonly IndeksDesa2025? _hasil;
+        private readonly Exception? _galat;
+
+        public Indeks2025Palsu(IndeksDesa2025? hasil, Exception? galat = null)
+        {
+            _hasil = hasil;
+            _galat = galat;
+        }
+
+        public string? KodeTerakhir { get; private set; }
+
+        public CancellationToken TokenTerakhir { get; private set; }
+
+        public Task<IndeksDesa2025?> MuatAsync(string kodeDesa, CancellationToken cancellationToken = default)
+        {
+            KodeTerakhir = kodeDesa;
+            TokenTerakhir = cancellationToken;
+            return _galat == null
+                ? Task.FromResult(_hasil)
+                : Task.FromException<IndeksDesa2025?>(_galat);
+        }
+    }
+
     /// <summary>Dua tahun berisi data (2024 dan 2023); tahun lain tidak diterbitkan.</summary>
     private sealed class KlienIdmPalsu : IIdmKemendesaKlien
     {
+        private readonly bool _lewatHttp;
+
+        public KlienIdmPalsu(bool lewatHttp = false) => _lewatHttp = lewatHttp;
+
         public Task<MuatanIdm> MuatAsync(string kodeDesa, int tahun, CancellationToken ct = default)
         {
             var hasil = tahun switch
@@ -295,7 +527,22 @@ public sealed class IdmPilihTahunTests
 
             return Task.FromResult(hasil == null
                 ? MuatanIdm.Kosong("ID Desa tidak ditemukan")
-                : new MuatanIdm(StatusMuatIdm.Berhasil, hasil, string.Empty));
+                : new MuatanIdm(StatusMuatIdm.Berhasil, hasil, string.Empty, _lewatHttp));
+        }
+    }
+
+    /// <summary>Catatan sertifikat di memori — pola IdmSertifikatStore tanpa disk.</summary>
+    private sealed class SertifikatPalsu : IIdmSertifikatStore
+    {
+        private readonly IdmSertifikatCatatan? _catatan;
+
+        public SertifikatPalsu(IdmSertifikatCatatan? catatan) => _catatan = catatan;
+
+        public IdmSertifikatCatatan? Muat() => _catatan;
+
+        public void Simpan(IdmSertifikatCatatan catatan)
+        {
+            // Uji hanya membaca catatan awal.
         }
     }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using SuDesApp.ControlSurat;
 using SuDesApp.Data.Models;
@@ -22,6 +23,8 @@ public sealed class FeatureNavigationViewModel
     private readonly IMessageService? _messageService;
     private readonly List<NavItem> _navigableItems = new();
 
+    private NavItem? _menuTema;
+
     /// <summary>Keadaan kunci lisensi terakhir, disimpan supaya item yang dibuat belakangan (daftar formulir) ikut ditandai.</summary>
     private bool _lisensiTerkunci;
     private string _pesanTerkunci = string.Empty;
@@ -41,6 +44,10 @@ public sealed class FeatureNavigationViewModel
         _formulirMenuService = formulirMenuService ?? throw new ArgumentNullException(nameof(formulirMenuService));
         _themeService = themeService ?? throw new ArgumentNullException(nameof(themeService));
         _messageService = messageService;
+
+        // Tema bisa berubah tanpa lewat menu ini (mode gelap Windows berpindah
+        // saat pilihan "Auto" aktif), jadi penanda baris ikut acara layanan.
+        _themeService.TemaBerubah += PerbaruiPenandaTema;
         BuildMenu();
     }
 
@@ -114,6 +121,21 @@ public sealed class FeatureNavigationViewModel
     }
 
     /// <summary>
+    /// Tandai menu berdasarkan rute. Dipakai saat tab di dalam halaman
+    /// (mis. SK/PERDES/PERKADES) berpindah tanpa klik ulang sidebar, supaya
+    /// sorotan menu dan judul jendela tidak tertinggal pada jenis lama.
+    /// </summary>
+    public bool TandaiAktifRute(string route)
+    {
+        if (string.IsNullOrWhiteSpace(route)) return false;
+        var item = _navigableItems.FirstOrDefault(
+            n => string.Equals(n.Route, route, StringComparison.Ordinal));
+        if (item == null) return false;
+        TandaiAktif(item);
+        return true;
+    }
+
+    /// <summary>
     /// Tulis server yang dituju menu Pusat Administrasi — beserta keadaan
     /// sambungannya — pada baris menu itu sendiri (baris kecil di bawah judulnya),
     /// supaya operator tahu alamat mana yang akan dibuka tanpa lebih dulu membuka
@@ -178,13 +200,23 @@ public sealed class FeatureNavigationViewModel
         MenuItems.Add(agenda);
 
         var ntcr = Accordion("NTCR", IkonMenu.Orang);
-        ntcr.Children.Add(new NavItem { Title = "Paket N1–N6 (satu pasangan)", Icon = IkonMenu.Dokumen,
-            Action = Perintah("ntcr-paket"), Route = "ntcr-paket",
-            Description = "Sekali isi data satu pasangan: seluruh blanko yang dicentang dibuat & dicetak dalam satu berkas PDF." });
+        ntcr.Children.Add(new NavItem
+        {
+            Title = "Paket N1–N6 (satu pasangan)",
+            Icon = IkonMenu.Dokumen,
+            Action = Perintah("ntcr-paket"),
+            Route = "ntcr-paket",
+            Description = "Sekali isi data satu pasangan: seluruh blanko yang dicentang dibuat & dicetak dalam satu berkas PDF."
+        });
         foreach (var blanko in NtcrKatalog.Semua)
-            ntcr.Children.Add(new NavItem { Title = blanko.Judul, Icon = IkonMenu.Blanko,
-                Action = Perintah("surat:" + blanko.NamaJenis), Route = "surat:" + blanko.NamaJenis,
-                Description = $"{blanko.Kode} — {blanko.Keterangan}" });
+            ntcr.Children.Add(new NavItem
+            {
+                Title = blanko.Judul,
+                Icon = IkonMenu.Blanko,
+                Action = Perintah("surat:" + blanko.NamaJenis),
+                Route = "surat:" + blanko.NamaJenis,
+                Description = $"{blanko.Kode} — {blanko.Keterangan}"
+            });
         MenuItems.Add(ntcr);
         Header("REGISTER");
         TambahTombol("Register Surat", IkonMenu.Dokumen, "register-surat");
@@ -239,20 +271,24 @@ public sealed class FeatureNavigationViewModel
 
         Header("BANTUAN");
         var tema = Accordion("Tema", IkonMenu.Tema, IkonMenu.Tema);
+        _menuTema = tema;
         var tersedia = ThemeService.GetAvailableThemes();
         var urutan = new[] { ThemeService.DefaultTheme }.Concat(tersedia.Where(t => t != ThemeService.DefaultTheme));
         foreach (string theme in urutan)
         {
-            var swatch = new System.Windows.Media.SolidColorBrush(ThemeService.WarnaSwatch(theme));
-            swatch.Freeze();
-            tema.Children.Add(new NavItem
+            var baris = new NavItem
             {
-                Title = ThemeService.GetDisplayName(theme), Description = ThemeService.GetDescription(theme),
-                AccessibilityName = ThemeService.GetAccessibilityName(theme), TemaId = theme, Icon = "",
-                SwatchBrush = swatch, IsTemaAktif = theme == _themeService.Current,
-                Action = new AsyncRelayCommand(async () => { PilihTema(theme, tema.Children); await System.Threading.Tasks.Task.CompletedTask; })
-            });
+                Title = ThemeService.GetDisplayName(theme),
+                Description = ThemeService.GetDescription(theme),
+                AccessibilityName = ThemeService.GetAccessibilityName(theme),
+                TemaId = theme,
+                Icon = "",
+                SwatchBrush = ThemeCatalog.GetSwatchBrush(theme),
+                Action = new AsyncRelayCommand(() => PilihTema(theme)),
+            };
+            tema.Children.Add(baris);
         }
+        PerbaruiPenandaTema();
         MenuItems.Add(tema);
         Pembaruan = TambahTombol("Pembaruan", IkonMenu.Pembaruan, "pembaruan");
         PanduanAwal = TambahTombol("Panduan Awal", IkonMenu.Panduan, "panduan-awal");
@@ -267,30 +303,50 @@ public sealed class FeatureNavigationViewModel
         PasangPenandaAktif(MenuItems);
     }
 
-    private void PilihTema(string theme, IEnumerable<NavItem> kandidat)
+    /// <summary>
+    /// Terapkan pilihan tema. Pemilik tunggal "tema mana yang aktif" adalah
+    /// ThemeService; penanda baris ditulis oleh <see cref="PerbaruiPenandaTema"/>
+    /// yang dipanggil lewat acara TemaBerubah, jadi centang tidak bisa tertinggal
+    /// ketika tema berubah dari jalan lain (mis. mode gelap Windows berpindah).
+    /// </summary>
+    private async Task PilihTema(string theme)
     {
         bool tersimpan = _themeService.Apply(theme);
-        foreach (var item in kandidat) item.IsTemaAktif = item.TemaId == theme;
 
         // Tema sudah berlaku tetapi pilihannya gagal disimpan: tanpa pesan ini
         // pengguna hanya melihat centang yang mengatakan "pilihan diterima",
         // padahal tema akan kembali seperti semula saat aplikasi dibuka lagi.
-        if (!tersimpan)
+        if (!tersimpan && _messageService is not null)
         {
-            _ = _messageService?.ShowWarningAsync(
+            await _messageService.ShowWarningAsync(
                 "Tema sudah berlaku untuk sesi ini, tetapi gagal disimpan — " +
                 "tema akan kembali seperti semula saat aplikasi dibuka lagi.");
         }
-    }        private void PasangPenandaAktif(IEnumerable<NavItem> items)
+    }
+
+    /// <summary>
+    /// Proyeksikan ThemeService.Current ke baris-baris menu tema. Dipanggil sekali
+    /// saat menu dibangun dan setiap kali layanan mengumumkan perubahan tema.
+    /// </summary>
+    private void PerbaruiPenandaTema()
+    {
+        if (_menuTema is null) return;
+        foreach (var baris in _menuTema.Children)
         {
-            foreach (var item in items)
+            baris.IsTemaAktif = baris.TemaId == _themeService.Current;
+        }
+    }
+
+    private void PasangPenandaAktif(IEnumerable<NavItem> items)
+    {
+        foreach (var item in items)
+        {
+            // Baris tema bukan halaman: membungkusnya dengan penanda halaman
+            // aktif membuat judul jendela berubah menjadi nama tema (mis.
+            // "Orbit") padahal halaman yang tampil tidak berpindah, dan
+            // sorotan halaman sebelumnya ikut hilang.
+            if (item.Action is not null && !item.IsAccordion && item.TemaId is null)
             {
-                // Baris tema bukan halaman: membungkusnya dengan penanda halaman
-                // aktif membuat judul jendela berubah menjadi nama tema (mis.
-                // "Orbit") padahal halaman yang tampil tidak berpindah, dan
-                // sorotan halaman sebelumnya ikut hilang.
-                if (item.Action is not null && !item.IsAccordion && item.TemaId is null)
-                {
                 if (!_navigableItems.Contains(item)) _navigableItems.Add(item);
                 if (item.Action is not PenandaAktifCommand)
                 {
@@ -298,6 +354,7 @@ public sealed class FeatureNavigationViewModel
                     item.Action = new PenandaAktifCommand(item.Action, () => TandaiAktif(target));
                 }
             }
+
             if (item.Children.Count > 0) PasangPenandaAktif(item.Children);
         }
     }
@@ -315,7 +372,10 @@ public sealed class FeatureNavigationViewModel
 
     private NavItem Tombol(string title, string icon, string route) => new()
     {
-        Title = title, Icon = icon, Action = Perintah(route), Route = route
+        Title = title,
+        Icon = icon,
+        Action = Perintah(route),
+        Route = route
     };
 
     private ICommand Perintah(string route) => new AsyncRelayCommand(async () =>
@@ -326,6 +386,10 @@ public sealed class FeatureNavigationViewModel
 
     private static NavItem Accordion(string title, string icon, string? groupIcon = null) => new()
     {
-        Title = title, Icon = icon, GroupIcon = groupIcon ?? icon, IsAccordion = true, IsExpanded = false
+        Title = title,
+        Icon = icon,
+        GroupIcon = groupIcon ?? icon,
+        IsAccordion = true,
+        IsExpanded = false
     };
 }

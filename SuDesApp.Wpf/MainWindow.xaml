@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:ctrl="clr-namespace:SuDesApp.Wpf.Controls"
+        xmlns:local="clr-namespace:SuDesApp.Wpf"
         xmlns:u="clr-namespace:SuDesApp.Wpf.Utilities"
         xmlns:vm="clr-namespace:SuDesApp.Wpf.ViewModels"
         xmlns:views="clr-namespace:SuDesApp.Wpf.Views"
@@ -19,6 +20,16 @@
         <WindowChrome CaptionHeight="32" ResizeBorderThickness="6" CornerRadius="0"
                       UseAeroCaptionButtons="False" GlassFrameThickness="0"/>
     </WindowChrome.WindowChrome>
+
+    <!-- Pintasan window-level: lonceng bisa dibuka tanpa mencari lewat Tab. -->
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:MainWindow.BukaNotifikasiPerintah}"
+                        Executed="BukaNotifikasiPerintah_Executed"/>
+    </Window.CommandBindings>
+    <Window.InputBindings>
+        <KeyBinding Gesture="{x:Static u:PintasanNotifikasi.Buka}"
+                    Command="{x:Static local:MainWindow.BukaNotifikasiPerintah}"/>
+    </Window.InputBindings>
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -329,7 +340,9 @@
                                     <Button Command="{Binding Action}"
                                             Tag="{Binding Icon}"
                                             AutomationProperties.Name="{Binding AccessibilityName}"
-                                            AutomationProperties.HelpText="{Binding Description}">
+                                            AutomationProperties.HelpText="{Binding Description}"
+                                            AutomationProperties.ItemStatus="{Binding StatusAksesibilitas}"
+                                            ctrl:HoverAnimasiSidebar.PillAktif="{Binding IsActive}">
                                         <!-- Judul ditulis sebagai TextBlock dengan ukuran eksplisit:
                                              teks dari Content biasa akan memakai gaya implisit
                                              TextBlock (12) dan menimpa FontSize tombol, sehingga
@@ -820,12 +833,19 @@
                                    Foreground="{DynamicResource TextSecondaryBrush}"/>
                     </StackPanel>
                 </Border>
-                <!-- Ikon lonceng notifikasi (kanan) — ala Visual Studio -->
-                <Border x:Name="NotificationBell"
+                <!-- Ikon lonceng notifikasi (kanan) — tombol ikon bersama: cincin
+                     fokus, sorotan, dan tekanan halus ikut aturan tombol aplikasi,
+                     dan MinHeight 34 gaya implisit tidak ikut ke baris status 28 px. -->
+                <Button x:Name="NotificationBell"
                         DockPanel.Dock="Right" Margin="8,0,0,0"
-                        Background="Transparent" CornerRadius="4" Padding="6,3"
-                        Cursor="Hand" MouseLeftButtonUp="NotificationBell_Click"
-                        ToolTip="Notifikasi">
+                        Padding="6,3" VerticalAlignment="Center"
+                        Style="{StaticResource IconButton}"
+                        Click="NotificationBell_Click"
+                        PreviewMouseLeftButtonDown="NotificationBell_PreviewMouseLeftButtonDown"
+                        AutomationProperties.AutomationId="NotificationBell"
+                        AutomationProperties.Name="{Binding Notifications.NamaAksesibelLonceng}"
+                        AutomationProperties.HelpText="{x:Static u:PintasanNotifikasi.Keterangan}"
+                        ToolTip="{x:Static u:PintasanNotifikasi.Keterangan}">
                     <Grid>
                         <!-- Lonceng memakai font ikon (bukan emoji berwarna) supaya
                              warnanya ikut tema seperti ikon sidebar; pivot di bawah ikon
@@ -847,10 +867,11 @@
                             <TextBlock Text="{Binding Notifications.UnreadCountText}"
                                        FontSize="10" FontWeight="Bold" Foreground="{DynamicResource OnErrorTextBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       TextAlignment="Center"/>
+                                       TextAlignment="Center"
+                                       AutomationProperties.Name="{Binding Notifications.UnreadCountText, StringFormat='Notifikasi: {0} belum dibaca'}"/>
                         </Border>
                     </Grid>
-                </Border>
+                </Button>
 
                 <!-- Status sinkron Android — chip ringkas menempel di kiri lonceng.
                      Teks sengaja pendek ("Android · nama" / "n surat menunggu");
@@ -982,9 +1003,20 @@
             </DockPanel>
         </Border>
 
+        <!-- Wilayah live untuk pembaca layar. AutomationProperties.LiveSetting
+             saja TIDAK berbunyi: pembaca layar baru bereaksi pada event UIA
+             LiveRegionChanged yang dinaikkan kode. Ukuran 1x1 + Opacity 0 (bukan
+             Collapsed) supaya elemennya tetap ada di pohon UI Automation. -->
+        <TextBlock x:Name="NotificationPengumuman"
+                   Grid.Row="1" Grid.Column="2"
+                   Width="1" Height="1" Opacity="0" IsHitTestVisible="False"
+                   Focusable="False"
+                   AutomationProperties.LiveSetting="Polite"/>
+
         <!-- Toast notifikasi kritis (Warning/Error): muncul sebentar di pojok kanan
              bawah di atas status bar supaya gagal penting tidak terlewat. Klik = buka flyout. -->
-        <Border x:Name="NotificationToast" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        <Border x:Name="NotificationToast" Grid.Row="1" Grid.Column="2"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Margin="0,0,14,44" MaxWidth="390" CornerRadius="8"
                 Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
@@ -997,9 +1029,12 @@
                     <TextBlock x:Name="ToastIcon" Text="{x:Static u:IkonMenu.Peringatan}" Margin="0,0,8,0"
                                Foreground="{DynamicResource WarningTextBrush}" FontFamily="{StaticResource AppIconFont}"/>
                     <TextBlock x:Name="ToastTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                               MaxWidth="300" Foreground="{DynamicResource TextBrush}"/>
+                               MaxWidth="300" Foreground="{DynamicResource TextBrush}"
+                               AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.HelpText="{Binding ElementName=ToastMessage, Path=Text}"/>
                     <Button Content="{x:Static u:IkonMenu.Keluar}" Width="22" Height="22" Margin="8,0,0,0" Padding="0"
                             Click="NotificationToastClose_Click" ToolTip="Tutup"
+                            AutomationProperties.Name="Tutup notifikasi"
                             Style="{StaticResource IconButton}" FontFamily="{StaticResource AppIconFont}"/>
                 </StackPanel>
                 <TextBlock x:Name="ToastMessage" FontSize="11" Margin="0,4,0,0"
@@ -1010,11 +1045,14 @@
 
         <!-- Popup daftar notifikasi (flyout lonceng, ala Visual Studio) -->
         <Popup x:Name="NotificationFlyout" PlacementTarget="{Binding ElementName=NotificationBell}"
-               Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+               Placement="Top" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade"
+               Opened="NotificationFlyout_Opened"
                Closed="NotificationFlyout_Closed">
             <Border Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                     CornerRadius="8" Width="360"
+                    AutomationProperties.Name="Daftar notifikasi"
+                    PreviewKeyDown="NotificationFlyout_PreviewKeyDown"
                     Effect="{StaticResource BayanganLembut}">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -1028,8 +1066,20 @@
                         <Grid>
                             <TextBlock Text="NOTIFIKASI" FontWeight="Bold" FontSize="13"
                                        Foreground="{DynamicResource HeaderTextBrush}"/>
-                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Hyperlink Foreground="{DynamicResource HeaderSubtitleBrush}"
+                            <TextBlock x:Name="NotificationClearHost"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Notifications.Items.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                                <Hyperlink x:Name="NotificationClearLink"
+                                           Foreground="{DynamicResource HeaderSubtitleBrush}"
+                                           AutomationProperties.Name="Bersihkan semua notifikasi"
                                            Click="NotificationClear_Click">
                                     <Run Text="Bersihkan" FontSize="11"/>
                                 </Hyperlink>
@@ -1043,14 +1093,21 @@
                     <ListBox x:Name="NotificationList" Grid.Row="1" ItemsSource="{Binding Notifications.Items}"
                              MaxHeight="360" BorderThickness="0" Background="Transparent"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.ScrollChanged="NotificationList_ScrollChanged"
                              VirtualizingPanel.IsVirtualizing="True"
                              VirtualizingPanel.VirtualizationMode="Recycling"
-                             SelectionChanged="NotificationList_SelectionChanged">
+                             AutomationProperties.Name="Daftar notifikasi"
+                             MouseLeftButtonUp="NotificationList_MouseLeftButtonUp"
+                             PreviewKeyDown="NotificationList_PreviewKeyDown">
                         <!-- Baris polos: tanpa sorotan biru bawaan, hover halus saja.
-                             Klik baris = pilih (SelectionChanged → navigasi tujuan). -->
+                             Navigasi hanya dari klik atau Enter/Space; panah keyboard
+                             boleh memindahkan pilihan tanpa langsung membuka halaman. -->
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding NamaAksesibel}"/>
+                                <Setter Property="AutomationProperties.ItemStatus" Value="{Binding StatusAksesibel}"/>
+                                <Setter Property="AutomationProperties.HelpText" Value="{Binding Message}"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
@@ -1061,6 +1118,9 @@
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -1186,6 +1246,7 @@
                                         <Button Grid.Column="1" Content="{x:Static u:IkonMenu.Keluar}" Width="22" Height="22" Padding="0"
                                                 VerticalAlignment="Top" Margin="6,0,0,0"
                                                 Click="NotificationItemDelete_Click"
+                                                AutomationProperties.Name="{Binding Title, StringFormat='Hapus notifikasi: {0}'}"
                                                 Style="{StaticResource IconButton}"
                                                 ToolTip="Hapus notifikasi ini" FontFamily="{StaticResource AppIconFont}"/>
                                     </Grid>
@@ -1194,12 +1255,15 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <!-- Empty state -->
-                    <TextBlock Grid.Row="1" Text="Tidak ada notifikasi"
-                               HorizontalAlignment="Center" Margin="0,30"
-                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                    <!-- Keadaan kosong memakai panel yang sama dengan halaman data:
+                         lonceng, judul, dan satu kalimat yang menjelaskan apa yang
+                         akan muncul di sini — bukan baris teks tanpa konteks. -->
+                    <ctrl:EmptyStateView Grid.Row="1" Margin="20,18,20,22"
+                                         Ikon="{x:Static u:IkonMenu.Lonceng}"
+                                         Judul="Belum ada notifikasi"
+                                         Pesan="Kabar penting seperti ketersediaan pembaruan, sinkronisasi, atau kegagalan cetak akan muncul di sini.">
+                        <ctrl:EmptyStateView.Style>
+                            <Style TargetType="ctrl:EmptyStateView">
                                 <Setter Property="Visibility" Value="Collapsed"/>
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Notifications.Items.Count}" Value="0">
@@ -1207,8 +1271,8 @@
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </ctrl:EmptyStateView.Style>
+                    </ctrl:EmptyStateView>
                 </Grid>
             </Border>
         </Popup>

@@ -474,6 +474,11 @@ namespace SuDesApp.Wpf.ViewModels
             }
 
             if (_sudahIngatkanDataDesaContoh) return;   // sekali per sesi saja
+
+            // Riwayat lintas sesi bisa memuat lebih dari satu peringatan lama.
+            // Buang semuanya sebelum menambah yang baru supaya lonceng tidak
+            // menumpuk satu baris identik setiap aplikasi dibuka.
+            HapusPeringatanDataDesaContoh();
             _sudahIngatkanDataDesaContoh = true;
 
             _notifications.Warning(
@@ -483,18 +488,13 @@ namespace SuDesApp.Wpf.ViewModels
                 "pengaturan-surat");
         }
 
-        /// <summary>Buang peringatan data desa contoh dari lonceng (tidak berisik lagi).</summary>
+        /// <summary>Buang SEMUA peringatan data desa contoh dari lonceng (tidak berisik lagi).</summary>
         private void HapusPeringatanDataDesaContoh()
         {
-            if (!_sudahIngatkanDataDesaContoh) return;
+            // Jangan bergantung pada flag sesi: riwayat dari sesi sebelumnya
+            // harus tetap bisa dibersihkan saat data desa sudah diperbaiki.
             _sudahIngatkanDataDesaContoh = false;
-
-            var item = _notifications.Items.FirstOrDefault(i =>
-                string.Equals(i.Title, JudulNotifDataDesaContoh, StringComparison.Ordinal));
-            if (item != null)
-            {
-                _notifications.Hapus(item);
-            }
+            _notifications.HapusPesanLama(JudulNotifDataDesaContoh);
         }
 
         /// <summary>
@@ -504,8 +504,6 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private async Task PeriksaDataDesaSetelahSimpanAsync()
         {
-            if (!_sudahIngatkanDataDesaContoh) return;
-
             try
             {
                 var desa = await _settingsManager.GetSettingsAsync();

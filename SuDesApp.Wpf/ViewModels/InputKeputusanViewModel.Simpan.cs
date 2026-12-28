@@ -1,52 +1,15 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
-using SuDesApp.Utilities;
-using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
 using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
+using Microsoft.Extensions.Logging;
+using SuDesApp.Data.Models;
+using SuDesApp.GeneratorPdf;
+using SuDesApp.Wpf.Mvvm;
 
 namespace SuDesApp.Wpf.ViewModels
 {
     public partial class InputKeputusanViewModel : ObservableObject, IJudulHalaman
     {
-        /// <summary>Membuka berkas lampiran: yang baru dipilih (Word/PDF) atau yang tersimpan di arsip.</summary>
-        private async Task OpenAttachedFileAsync()
-        {
-            string? target = null;
-            if (!string.IsNullOrWhiteSpace(_wordFilePath)) target = _wordFilePath;
-            else if (!string.IsNullOrWhiteSpace(_pdfFilePath)) target = _pdfFilePath;
-            else if (!string.IsNullOrWhiteSpace(_storedFileName)) target = _repository.ResolveWordFullPath(_storedFileName);
-
-            if (string.IsNullOrWhiteSpace(target) || !File.Exists(target))
-            {
-                await _messageService.ShowWarningAsync("Berkas tidak ditemukan.");
-                return;
-            }
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = target,
-                    UseShellExecute = true
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Gagal membuka berkas: {Path}", target);
-                await _messageService.ShowErrorAsync("Gagal membuka berkas: " + ex.Message);
-            }
-        }
-
         private async Task SaveAsync()
         {
             if (_isBusy) return;
@@ -77,21 +40,31 @@ namespace SuDesApp.Wpf.ViewModels
                     return;
                 }
 
-                // PERDES adalah dokumen naskah: baris tanpa halaman menghasilkan
-                // arsip tanpa PDF yang tidak bisa dibuka/dicetak. Konfirmasikan
-                // bila pengguna memang ingin menyimpan metadata lebih dulu.
+                // PERDES adalah dokumen naskah: tanpa halaman naskah tidak ada PDF
+                // naskah yang diterbitkan. Konfirmasikan sebelum menyimpan metadata saja.
                 if (IsPerdes && !HasNaskah)
                 {
                     bool lanjut = await _messageService.ShowConfirmationAsync(
                         "Simpan Tanpa Naskah?",
-                        "PERDES belum memiliki halaman naskah, sehingga PDF tidak akan dibuat dan baris arsip tampil tanpa berkas.\n\nTetap simpan datanya?");
+                        "PERDES belum memiliki halaman naskah, sehingga PDF naskah tidak dibuat. Bila tidak ada berkas lampiran, baris arsip tampil tanpa berkas; bila ada, berkas lampiran itulah yang disimpan.\n\nTetap simpan datanya?");
                     if (!lanjut) return;
                 }
 
                 // PERDES: PDF diterbitkan dari naskah halaman SEBELUM data disimpan.
                 // Bila generator gagal, tidak ada baris arsip setengah jadi.
+                bool naskahMenjadiBerkasArsip = NaskahMenjadiBerkasArsip;
+                if (naskahMenjadiBerkasArsip && HasNewAttachment)
+                {
+                    bool lanjut = await _messageService.ShowConfirmationAsync(
+                        "Naskah Tetap Menjadi PDF?",
+                        "Formulir memiliki naskah halaman dan berkas Word/PDF yang baru dipilih.\n\n" +
+                        "Saat disimpan, PDF naskah yang dipakai; berkas lampiran tidak disalin ke arsip. " +
+                        "Kosongkan halaman naskah bila ingin memakai berkas lampiran tersebut.\n\nTetap simpan?");
+                    if (!lanjut) return;
+                }
+
                 byte[]? pdfNaskah = null;
-                if (IsPerdes && HasNaskah)
+                if (naskahMenjadiBerkasArsip)
                 {
                     try
                     {
@@ -150,12 +123,12 @@ namespace SuDesApp.Wpf.ViewModels
                 {
                     try
                     {
-                        await SaveAttachmentAsync(item.IdBarisExcel, item);
+                        await SaveAttachmentAsync(item);
                     }
                     catch (Exception ex)
                     {
                         _logger.LogError(ex, "Gagal menyalin berkas lampiran (data sudah tersimpan)");
-                        await _messageService.ShowErrorAsync("Data tersimpan, tapi berkas gagal disalin:\n\n" + ex.Message);
+                        await _messageService.ShowErrorAsync("Data tersimpan, tetapi lampiran gagal diselesaikan:\n\n" + ex.Message);
                     }
                 }
 
@@ -181,7 +154,5 @@ namespace SuDesApp.Wpf.ViewModels
                 _isBusy = false;
             }
         }
-
-
     }
 }

@@ -99,6 +99,8 @@ namespace SuDesApp.Wpf.ViewModels
         private IdmSertifikatCatatan? _sertifikatCatatan;
         private IndeksDesa2025? _indeks2025;
         private bool _indeks2025BerhasilDiperiksa;
+        private bool _indeks2025Gagal;
+        private bool _perluMuatUlang;
 
         /// <param name="navigasi">
         /// Halaman tujuan pratinjau PDF. Kosong = pencetakan tidak tersedia
@@ -140,6 +142,11 @@ namespace SuDesApp.Wpf.ViewModels
             _pesan = pesan;
             _penjaga = penjaga;
 
+            // Perubahan desa pada Pengaturan Surat harus membatalkan data desa
+            // lama. Tanpa ini, VM yang disimpan seumur sesi terus menampilkan
+            // skor desa sebelumnya sampai pengguna menekan Muat ulang.
+            _pengaturan.PengaturanDesaTersimpan += OnPengaturanDesaTersimpan;
+
             Indikator = new ObservableCollection<BarisTampil>();
             Riwayat = new ObservableCollection<RiwayatTampil>();
 
@@ -151,12 +158,58 @@ namespace SuDesApp.Wpf.ViewModels
             MuatCommand = new AsyncRelayCommand(MuatAsync, () => !SedangMemuat);
             BatalCommand = new RelayCommand(BatalkanMuat, () => SedangMemuat);
             BukaSitusCommand = new RelayCommand(BukaSitus);
+            BukaPengaturanDesaCommand = new RelayCommand(BukaPengaturanDesa, () => _navigasi != null);
             BukaDokumentasiIndeksDesaCommand = new RelayCommand(BukaDokumentasiIndeksDesa);
             BukaTerbitanCommand = new RelayCommand(BukaTerbitan, () => AdaTerbitanBaru);
             BukaTautanCommand = new RelayCommand<SumberResmiIdmTampil>(BukaTautan);
             PilihTahunCommand = new RelayCommand<int>(PilihTahun);
             CetakCommand = new AsyncRelayCommand(BuatPdfAsync, () => AdaDataIdm && !SedangMemuat);
         }
+
+        /// <summary>
+        /// True bila pengaturan desa berubah setelah data terakhir dimuat.
+        /// Halaman yang disimpan seumur sesi memeriksa ini sebelum menampilkan
+        /// VM lagi, lalu memuat ulang alih-alih memperlihatkan desa lama.
+        /// </summary>
+        public bool PerluMuatUlang => _perluMuatUlang;
+
+        /// <summary>Kode desa yang datanya sedang terpasang (kosong = belum dimuat).</summary>
+        public string KodeDesaAktif => _kodeDesa;
+
+        /// <summary>
+        /// Desa pada Pengaturan Surat berubah. Batalkan pemuatan yang sedang
+        /// berjalan dan kosongkan data lama supaya tidak ada skor, identitas,
+        /// atau laporan desa sebelumnya yang tersisa di halaman ini.
+        /// </summary>
+        private void OnPengaturanDesaTersimpan(object? sender, DesaData desa)
+        {
+            if (desa is null) return;
+
+            bool berubah = !Sama(_namaDesa, desa.NamaDesa)
+                           || !Sama(_kecamatan, desa.Kecamatan)
+                           || !Sama(_kabupaten, desa.Kabupaten);
+            if (!berubah) return;
+
+            _perluMuatUlang = true;
+            _namaDesa = desa.NamaDesa ?? string.Empty;
+            _kecamatan = desa.Kecamatan ?? string.Empty;
+            _kabupaten = desa.Kabupaten ?? string.Empty;
+            _provinsi = string.Empty;
+            BatalkanMuat();
+            KosongkanKonteks();
+            PesanStatus = string.Empty;
+            PesanGalat = string.Empty;
+            PesanCadangan = string.Empty;
+            PeringatanSumber = string.Empty;
+
+            // Status bar membaca ulang desa aktif dari pengaturan; beri tahu
+            // sekarang supaya skor desa lama tidak tertinggal di sana.
+            DataDiperbarui?.Invoke();
+        }
+
+        private static bool Sama(string kiri, string? kanan) =>
+            string.Equals((kiri ?? string.Empty).Trim(), (kanan ?? string.Empty).Trim(),
+                StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Sumber resmi pemerintah yang dipakai halaman ini. Daftar ini sama

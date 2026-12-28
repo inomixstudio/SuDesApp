@@ -13,7 +13,7 @@ namespace SuDesApp.Services
     public static class LaporanIdmBuilder
     {
         public static LaporanIdmData Susun(
-            HasilIdm? utama,
+            HasilIdm utama,
             IEnumerable<HasilIdm>? semuaTahun,
             DesaData? desa,
             DateTime? waktuMuat,
@@ -26,15 +26,6 @@ namespace SuDesApp.Services
                 // Pemisah garis tegak (bukan titik tengah) karena ini teks cetak.
                 Sumber = IdmTeks.Sumber(waktuMuat, "|")
             };
-
-            if (utama == null)
-            {
-                // Belum ada data yang dimuat: laporan tetap bisa dicetak sebagai
-                // satu halaman keterangan, memakai identitas lokal.
-                data.NamaDesa = Bersih(data.Desa.NamaDesa) ?? string.Empty;
-                data.Wilayah = WilayahLokal(data.Desa);
-                return data;
-            }
 
             var r = utama.Ringkasan;
             var id = utama.Identitas;

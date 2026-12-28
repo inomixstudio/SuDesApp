@@ -30,7 +30,7 @@
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0" Style="{StaticResource HeaderIconChip}" Margin="0,0,14,0">
-                    <TextBlock Text="{x:Static u:IkonMenu.Pembaruan}" FontFamily="{StaticResource AppIconFont}"
+                    <TextBlock Text="{x:Static u:IkonMenu.CatatanRilis}" FontFamily="{StaticResource AppIconFont}"
                                FontSize="20" Foreground="{DynamicResource PrimaryBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
@@ -46,15 +46,15 @@
             </Grid>
         </Border>
 
-        <!-- Ringkasan riwayat: berapa versi tampil dari total. Teks footer versi
-             tidak diulang di sini — sudah tampil di status bar di bawah halaman. -->
+        <!-- Ringkasan riwayat: berapa versi tampil dari total. Identitas aplikasi
+             tidak diulang di sini; chip di status bar adalah satu-satunya pemiliknya. -->
         <TextBlock Grid.Row="1" Margin="0" FontSize="13"
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    TextWrapping="Wrap"
                    Text="{Binding RingkasanRiwayat}"/>
 
         <!-- Daftar kartu versi -->
-        <ScrollViewer Grid.Row="2" Margin="0,10,0,0"
+        <ScrollViewer x:Name="DaftarVersi" Grid.Row="2" Margin="0,10,0,0"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl ItemsSource="{Binding Entries}"
                           ItemTemplate="{StaticResource KartuCatatanRilis}"/>
@@ -72,6 +72,6 @@
 
         <!-- Statusbar -->
         <c:AppStatusBar Grid.Row="4" Margin="0,16,0,0"
-                        StatusText="{Binding VersionFooter, FallbackValue='Catatan rilis'}"/>
+                        StatusText="Riwayat rilis aplikasi"/>
     </Grid>
 </UserControl>

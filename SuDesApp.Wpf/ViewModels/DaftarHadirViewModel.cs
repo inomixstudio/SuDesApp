@@ -42,16 +42,6 @@ namespace SuDesApp.Wpf.ViewModels
         public string Alamat { get => _alamat; set => SetProperty(ref _alamat, value ?? string.Empty); }
         public string Keterangan { get => _keterangan; set => SetProperty(ref _keterangan, value ?? string.Empty); }
 
-        public bool IsKosong =>
-            string.IsNullOrWhiteSpace(Nama) &&
-            string.IsNullOrWhiteSpace(JenisKelamin) &&
-            string.IsNullOrWhiteSpace(Jabatan) &&
-            string.IsNullOrWhiteSpace(Nip) &&
-            string.IsNullOrWhiteSpace(Nik) &&
-            string.IsNullOrWhiteSpace(NoHp) &&
-            string.IsNullOrWhiteSpace(Alamat) &&
-            string.IsNullOrWhiteSpace(Keterangan);
-
         public DaftarHadirPeserta ToPeserta() => new()
         {
             Nama = Nama?.Trim() ?? string.Empty,
@@ -63,6 +53,10 @@ namespace SuDesApp.Wpf.ViewModels
             Alamat = Alamat?.Trim() ?? string.Empty,
             Keterangan = Keterangan?.Trim() ?? string.Empty
         };
+
+        /// <summary>Nama baris untuk pembaca layar; tanpa ini UIA membacakan nama tipe.</summary>
+        public override string ToString() =>
+            string.IsNullOrWhiteSpace(Nama) ? $"Baris peserta {No} kosong" : $"Baris peserta {No}: {Nama}";
     }
 
     /// <summary>
@@ -77,7 +71,7 @@ namespace SuDesApp.Wpf.ViewModels
         private readonly DaftarHadirGenerator _pdfGenerator;
         private readonly AppConfig _appConfig;
         private readonly ILogger<DaftarHadirViewModel> _logger;
-        private readonly Func<string, string, PdfPreviewViewModel> _previewFactory;
+        private readonly Func<string, string, Action?, PdfPreviewViewModel> _previewFactory;
         private readonly NavigationService _navigation;
         private readonly IMessageService _messageService;
 
@@ -109,7 +103,7 @@ namespace SuDesApp.Wpf.ViewModels
             DaftarHadirGenerator pdfGenerator,
             AppConfig appConfig,
             ILogger<DaftarHadirViewModel> logger,
-            Func<string, string, PdfPreviewViewModel> previewFactory,
+            Func<string, string, Action?, PdfPreviewViewModel> previewFactory,
             NavigationService navigation,
             IMessageService messageService)
         {
@@ -135,7 +129,7 @@ namespace SuDesApp.Wpf.ViewModels
             // Beberapa baris awal agar grid langsung bisa diisi — sama dengan
             // batas minimal cetak potret (10) sehingga tampilan grid dan PDF
             // selalu identik saat baru dibuka.
-            for (int i = 0; i < BarisMinimumPotret; i++)
+            for (int i = 0; i < KebijakanDaftarHadir.BarisMinimumPotret; i++)
             {
                 Peserta.Add(new DaftarHadirPesertaRow());
             }
@@ -262,7 +256,7 @@ namespace SuDesApp.Wpf.ViewModels
             (TampilkanKeterangan ? 1 : 0);
 
         /// <summary>Orientasi cetak: lanskap bila kolom banyak, jika tidak potret.</summary>
-        public string OrientasiDokumen => JumlahKolomTerpilih >= 7 ? "Lanskap" : "Potret";
+        public string OrientasiDokumen => KebijakanDaftarHadir.GunakanLanskap(JumlahKolomTerpilih) ? "Lanskap" : "Potret";
 
         private void NotifyKolom()
         {
@@ -296,12 +290,6 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Jumlah baris peserta saat ini (bertambah saat Tambah, berkurang saat Hapus).</summary>
         public int JumlahPeserta => Peserta.Count;
 
-        /// <summary>Minimal baris yang dicetak PDF pada orientasi potret (kolom &lt; 7).</summary>
-        public int BarisMinimumPotret { get; } = 10;
-
-        /// <summary>Minimal baris yang dicetak PDF pada orientasi lanskap (≥ 7 kolom dicentang).</summary>
-        public int BarisMinimumLanskap { get; } = 6;
-
         /// <summary>
         /// Penjelasan kesesuaian jumlah baris grid vs PDF: PDF mencetak semua baris
         /// yang ada lalu melengkapi otomatis dengan baris kosong sampai batas minimal.
@@ -310,7 +298,7 @@ namespace SuDesApp.Wpf.ViewModels
         {
             get
             {
-                int minimal = JumlahKolomTerpilih >= 7 ? BarisMinimumLanskap : BarisMinimumPotret;
+                int minimal = KebijakanDaftarHadir.BarisMinimum(JumlahKolomTerpilih);
                 return "Baris grid: " + JumlahPeserta + " baris · orientasi " +
                        OrientasiDokumen.ToLowerInvariant() +
                        " · semua baris ikut dicetak apa adanya, kekurangan diisi baris kosong hingga minimal " +
@@ -395,7 +383,7 @@ namespace SuDesApp.Wpf.ViewModels
 
             bool lanjut = await _messageService.ShowConfirmationAsync(
                 "Reset Halaman Daftar Hadir",
-                "Hapus seluruh isian dan kembali ke tampilan awal (10 baris kosong, kolom bawaan)?");
+                $"Hapus seluruh isian dan kembali ke tampilan awal ({KebijakanDaftarHadir.BarisMinimumPotret} baris kosong, kolom bawaan)?");
             if (!lanjut) return;
 
             JudulSurat = "DAFTAR HADIR";
@@ -412,7 +400,7 @@ namespace SuDesApp.Wpf.ViewModels
             TampilkanKopSurat = true;
             SelectedPeserta = null;
             Peserta.Clear();
-            for (int i = 0; i < BarisMinimumPotret; i++)
+            for (int i = 0; i < KebijakanDaftarHadir.BarisMinimumPotret; i++)
             {
                 Peserta.Add(new DaftarHadirPesertaRow());
             }
@@ -447,7 +435,11 @@ namespace SuDesApp.Wpf.ViewModels
                 await File.WriteAllBytesAsync(outputPath, pdfBytes);
 
                 string judul = string.IsNullOrWhiteSpace(JudulSurat) ? "Daftar Hadir" : JudulSurat.Trim();
-                _navigation.Navigate(_previewFactory($"Daftar Hadir — {judul}", outputPath));
+                _navigation.Navigate(_previewFactory(
+                    $"Daftar Hadir — {judul}", outputPath,
+                    // Batal di pratinjau harus kembali ke formulir yang sama, bukan
+                    // meninggalkan content host kosong lewat ShowDefault().
+                    () => _navigation.Navigate(this)));
             }
             catch (Exception ex)
             {

@@ -13,7 +13,9 @@
         <Border Grid.Row="0" Style="{StaticResource PageHeader}">
             <StackPanel Orientation="Horizontal">
                 <Border Style="{StaticResource HeaderIconChip}">
-                    <TextBlock Text="&#128220;" FontSize="20" Foreground="{DynamicResource PrimaryBrush}"
+                    <TextBlock Text="{x:Static u:IkonMenu.Blanko}" FontSize="20"
+                               FontFamily="{StaticResource AppIconFont}"
+                               Foreground="{DynamicResource PrimaryBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
@@ -188,9 +190,7 @@
                             <Run Text="SK" FontWeight="SemiBold" />
                             <Run Text=" dan " />
                             <Run Text="Perkades" FontWeight="SemiBold" />
-                            <Run Text=", berkas Word dapat dibaca otomatis untuk mengisi kolom formulir. Untuk " />
-                            <Run Text="Perdes" FontWeight="SemiBold" />
-                            <Run Text=", Anda bisa melampirkan berkas jadi (Word/PDF) sebagai pengganti atau pelengkap naskah halaman di atas." />
+                            <Run Text=", berkas Word dapat dibaca otomatis untuk mengisi kolom formulir." />
                         </TextBlock>
 
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

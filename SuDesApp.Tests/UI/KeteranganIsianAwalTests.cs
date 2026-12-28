@@ -52,6 +52,56 @@ namespace SuDesApp.Tests.UI
         }
 
         [Fact]
+        public void Validasi_form_kosong_tidak_menganggap_tanggal_sentinel_sebagai_isian()
+        {
+            var pesan = new PesanPalsu();
+            var vm = new SkdInputViewModel(
+                NullLogger<SkdInputViewModel>.Instance, MuatConfig(), new UnitOfWorkPalsu(), pesan);
+
+            Assert.False(vm.ValidateInput(out _));
+            Assert.Contains("Tanggal Lahir tidak boleh kosong", pesan.GalatTerakhir);
+            Assert.DoesNotContain("Tanggal lahir tidak valid (terlalu lampau)", pesan.GalatTerakhir);
+        }
+
+        [Fact]
+        public async Task Perubahan_field_khusus_terdeteksi_dan_bisa_dikembalikan_ke_bersih()
+        {
+            var vm = new KeramaianInputViewModel(
+                NullLogger<KeramaianInputViewModel>.Instance, MuatConfig(), new UnitOfWorkPalsu(), new PesanPalsu());
+            await vm.InitializeAsync();
+            vm.TangkapKeadaanAwal();
+
+            vm.JenisKegiatan = "Hajatan warga";
+            Assert.True(vm.AdaPerubahanSejakAwal);
+
+            vm.JenisKegiatan = string.Empty;
+            Assert.False(vm.AdaPerubahanSejakAwal);
+        }
+
+        [Fact]
+        public async Task Perubahan_baris_koleksi_terdeteksi_untuk_konfirmasi_batal()
+        {
+            var vm = new GarapanInputViewModel(
+                NullLogger<GarapanInputViewModel>.Instance, MuatConfig(), new UnitOfWorkPalsu(), new PesanPalsu());
+            await vm.InitializeAsync();
+            vm.TangkapKeadaanAwal();
+
+            var rincian = new RincianGarapanItem { Lokasi = "Sawah utara" };
+            vm.RincianItems.Add(rincian);
+            vm.TangkapKeadaanAwal();
+            Assert.False(vm.AdaPerubahanSejakAwal);
+
+            rincian.Lokasi = "Sawah selatan";
+            Assert.True(vm.AdaPerubahanSejakAwal);
+
+            rincian.Lokasi = "Sawah utara";
+            Assert.False(vm.AdaPerubahanSejakAwal);
+
+            vm.RincianItems.Remove(rincian);
+            Assert.True(vm.AdaPerubahanSejakAwal);
+        }
+
+        [Fact]
         public async Task IzinTinggalSementara_form_baru_keterangan_sudah_terisi()
         {
             var vm = new IjinTinggalInputViewModel(
@@ -174,8 +224,9 @@ namespace SuDesApp.Tests.UI
 
         private sealed class PesanPalsu : IMessageService
         {
+            public string GalatTerakhir { get; private set; } = string.Empty;
             public Task ShowMessageAsync(string message, string title, AppMessageButton buttons, AppMessageIcon icon) => Task.CompletedTask;
-            public Task ShowErrorAsync(string message) => Task.CompletedTask;
+            public Task ShowErrorAsync(string message) { GalatTerakhir = message; return Task.CompletedTask; }
             public Task ShowWarningAsync(string message) => Task.CompletedTask;
             public Task ShowInfoAsync(string message) => Task.CompletedTask;
             public Task<bool> ShowConfirmationAsync(string title, string message) => Task.FromResult(true);

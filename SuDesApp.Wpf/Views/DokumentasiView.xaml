@@ -210,6 +210,6 @@
 
         <!-- Statusbar -->
         <c:AppStatusBar Grid.Row="4" Margin="0,10,0,0"
-                        StatusText="{Binding VersionFooter, FallbackValue='Dokumentasi'}"/>
+                        StatusText="Dokumentasi aplikasi"/>
     </Grid>
 </UserControl>

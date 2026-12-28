@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using SuDesApp.Wpf.Services;
+using SuDesApp.Wpf.Themes;
 using Xunit;
 
 namespace SuDesApp.Tests.UI
@@ -166,6 +167,29 @@ namespace SuDesApp.Tests.UI
                 "Kunci kuas/warna tema dirujuk dengan StaticResource sehingga membeku "
                 + "pada tema saat dimuat; ganti dengan DynamicResource.\n  "
                 + string.Join("\n  ", pelanggaran.Take(40)));
+        }
+
+        [Fact]
+        public void DaftarKamusDiApp_SamaDenganPemuatanTema()
+        {
+            // PemuatanTema.BerkasDasar berjanji dipakai aplikasi, uji tampilan,
+            // dan alat render. Tanpa penjaga ini, menambah kamus di App.xaml saja
+            // membuat uji merender aplikasi yang berbeda dari yang dipakai
+            // pengguna — dan tidak ada satu pun yang gagal.
+            string? akar = CariRootRepo();
+            Assert.True(akar is not null, "Akar repo (berisi SuDesApp.slnx) tidak ditemukan.");
+
+            string xaml = File.ReadAllText(Path.Combine(akar, "SuDesApp.Wpf", "App.xaml"));
+            int mulai = xaml.IndexOf("<ResourceDictionary.MergedDictionaries", StringComparison.Ordinal);
+            Assert.True(mulai >= 0, "MergedDictionaries tidak ditemukan di App.xaml.");
+            int akhir = xaml.IndexOf("</ResourceDictionary.MergedDictionaries>", mulai, StringComparison.Ordinal);
+            Assert.True(akhir > mulai, "Blok MergedDictionaries App.xaml tidak ditutup dengan benar.");
+
+            var diApp = Regex.Matches(xaml.Substring(mulai, akhir - mulai), "Source=\"([^\"]+)\"")
+                .Select(m => m.Groups[1].Value)
+                .ToArray();
+
+            Assert.Equal(PemuatanTema.BerkasDasar, diApp);
         }
 
         private static HashSet<string> KunciTema(string berkas) =>

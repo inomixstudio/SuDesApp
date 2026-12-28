@@ -284,26 +284,6 @@
                             </TextBlock.Style>
                         </TextBlock>
 
-                        <!-- Kartu tahun yang belum terbit: bila ada tahun yang tidak bisa
-                             ditampilkan, kartu ini menjelaskan alasan + sumber resmi baru,
-                             bukan sekadar baris pesan. -->
-                        <Border Margin="0,12,0,0" Padding="14" CornerRadius="10"
-                                Background="{DynamicResource PanelBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                Visibility="{Binding AdaPesanTahun, Converter={StaticResource BoolToVis}}">
-                            <StackPanel>
-                                <TextBlock Text="Tahun yang belum ditampilkan" FontWeight="SemiBold" FontSize="14"/>
-                                <TextBlock Text="{Binding PesanTahun}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"
-                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Peringatan dini masa berlaku sertifikat situs pusat
-                             (dari catatan pemantau latar): tampil sebelum halaman
-                             menjadi kosong karena sertifikat kedaluwarsa. -->
-                        <TextBlock Text="{Binding PesanSertifikat}" Foreground="{DynamicResource WarningTextBrush}"
-                                   TextWrapping="Wrap" Margin="0,8,0,0"
-                                   Visibility="{Binding AdaPesanSertifikat, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                 </Border>
 
@@ -312,6 +292,34 @@
                               HorizontalScrollBarVisibility="Disabled"
                               Focusable="False">
                 <StackPanel>
+
+                <!-- KETERANGAN SUMBER — ikut menggulir bersama isi, bukan menetap
+                     di toolbar. Sebelumnya kartu tahun + peringatan sertifikat
+                     menempati ±90 px di atas viewport sepanjang halaman dibuka,
+                     sehingga tabel rincian hanya kebagian sisa ruang. Sebagai isi
+                     gulir, keduanya tetap terbaca saat halaman dibuka dan bisa
+                     dilewati saat pengguna turun ke angka/tabel. Diletakkan di
+                     atas kartu keadaan supaya peringatan sertifikat — sebab umum
+                     muat gagal — tetap terlihat saat halaman belum berisi data. -->
+                <StackPanel>
+                    <Border Margin="0,0,0,10" Padding="14" CornerRadius="10"
+                            Background="{DynamicResource PanelBrush}"
+                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                            Visibility="{Binding AdaPesanTahun, Converter={StaticResource BoolToVis}}">
+                        <StackPanel>
+                            <TextBlock Text="Tahun yang belum ditampilkan" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock Text="{Binding PesanTahun}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Peringatan dini masa berlaku sertifikat situs pusat
+                         (dari catatan pemantau latar): tampil sebelum halaman
+                         menjadi kosong karena sertifikat kedaluwarsa. -->
+                    <TextBlock Text="{Binding PesanSertifikat}" Foreground="{DynamicResource WarningTextBrush}"
+                               TextWrapping="Wrap" Margin="0,0,0,10"
+                               Visibility="{Binding AdaPesanSertifikat, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
 
                 <!-- KEADAAN KOSONG — belum pernah dimuat ATAU gagal dimuat.
                      Satu kartu untuk kedua sebab: ikon, judul yang menyebut
@@ -341,9 +349,12 @@
                                    TextAlignment="Center" Margin="0,6,0,0"
                                    AutomationProperties.Name="Penjelasan keadaan halaman"/>
 
-                        <Button Content="Muat data sekarang" Command="{Binding MuatCommand}"
-                                Style="{StaticResource PrimaryButton}"
-                                HorizontalAlignment="Center" Margin="0,16,0,0"/>
+                        <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                            <Button Content="Muat data sekarang" Command="{Binding MuatCommand}"
+                                    Style="{StaticResource PrimaryButton}" Margin="4"/>
+                            <Button Content="Buka Pengaturan Surat" Command="{Binding BukaPengaturanDesaCommand}"
+                                    Style="{StaticResource SecondaryButton}" Margin="4"/>
+                        </WrapPanel>
 
                         <TextBlock Text="Nama desa, kecamatan, dan kabupaten diambil dari Pengaturan Surat. Bila desa Anda tidak ditemukan, lengkapi datanya di sana lalu muat ulang."
                                    Style="{StaticResource TeksBantuKecil}"
@@ -731,9 +742,22 @@
                                             <TextBlock Text="·" FontSize="13" Margin="0,0,10,0"
                                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                                        VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding StatusIndeksDesa2025}" Style="{StaticResource NilaiKata}"
-                                                       Foreground="{DynamicResource SuccessTextBrush}"
-                                                       AutomationProperties.Name="Status Indeks Desa 2025"/>
+                                            <TextBlock Text="{Binding StatusIndeksDesa2025}"
+                                                       AutomationProperties.Name="Status Indeks Desa 2025">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource NilaiKata}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusIndeksDesa2025}" Value="Mandiri">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusIndeksDesa2025}" Value="Maju">
+                                                                <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -830,14 +854,16 @@
                             </StackPanel>
 
                             <!-- Tanpa dataset 2025: kartu tetap menjelaskan sebabnya. -->
-                            <TextBlock Text="Dataset Indeks Desa 2025 tidak memuat kode desa ini, atau belum berhasil dimuat. Muat ulang saat tersambung ke internet."
-                                       Style="{StaticResource TeksBantu}" Margin="0,8,0,0"
+                            <TextBlock Text="{Binding KeteranganTanpaIndeksDesa2025}"
+                                       Style="{StaticResource TeksBantu}" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Visibility="{Binding AdaIndeksDesa2025, Converter={StaticResource InvBoolToVis}}"/>
 
                             <TextBlock Text="{Binding SumberIndeksDesa2025}" Style="{StaticResource TeksBantuKecil}"
-                                       Margin="0,6,0,0"/>
+                                       Margin="0,6,0,0"
+                                       Visibility="{Binding AdaIndeksDesa2025, Converter={StaticResource BoolToVis}}"/>
                             <TextBlock Text="{Binding TanggalPembaruanSumberIndeksDesa2025}" Style="{StaticResource TeksBantuKecil}"
                                        Margin="0,2,0,0"
+                                       Visibility="{Binding AdaIndeksDesa2025, Converter={StaticResource BoolToVis}}"
                                        AutomationProperties.Name="Tanggal pembaruan dataset menurut sumber resmi"/>
 
                             <!-- RUJUKAN RESMI 2025 — dulu kartu selebar halaman di atas
@@ -900,7 +926,7 @@
                                 <Border Style="{StaticResource AccentSectionBar}"/>
                                 <TextBlock Text="RINCIAN INDIKATOR — DATA PUSAT" Style="{StaticResource FormSectionTitle}"/>
                             </StackPanel>
-                            <TextBlock Grid.Column="1" Text="{Binding Indikator.Count, StringFormat={}{0} baris}"
+                            <TextBlock Grid.Column="1" Text="{Binding Indikator.Count, StringFormat={}{0} baris · gulir tabel}"
                                        Style="{StaticResource TeksBantuKecil}" Margin="10,0,0,0"
                                        VerticalAlignment="Center"
                                        Visibility="{Binding AdaDataIdm, Converter={StaticResource BoolToVis}}"/>
@@ -926,8 +952,13 @@
                                  mendatar pada jendela sempit. -->
                             <StackPanel Width="{Binding ActualWidth, ElementName=RincianTabelSlot}"
                                         MinWidth="900">
-                                <Border Style="{StaticResource TabelKepalaPita}">
-                                    <Grid>
+                                <!-- Kepala kolom SENGAJA di luar ScrollViewer baris:
+                                     hanya isi tabel yang bergulir, jadi kepala tetap
+                                     terlihat saat 55 baris dibaca. Lebar isi dikurangi
+                                     12 px (lebar scrollbar tema) pada Grid kepala agar
+                                     kolom bintang tetap sejajar dengan baris di bawahnya. -->
+                                <Border x:Name="KepalaTabelIdm" Style="{StaticResource TabelKepalaPita}">
+                                    <Grid Margin="0,0,12,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="40"/>
                                             <ColumnDefinition Width="92"/>
@@ -949,52 +980,62 @@
                                     </Grid>
                                 </Border>
 
-                                <ItemsControl ItemsSource="{Binding Indikator}" AlternationCount="2">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border x:Name="baris"
-                                                    BorderBrush="{DynamicResource BorderBrush}"
-                                                    BorderThickness="0,0,0,1" Padding="0,7">
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="40"/>
-                                                        <ColumnDefinition Width="92"/>
-                                                        <ColumnDefinition Width="2*"/>
-                                                        <ColumnDefinition Width="84"/>
-                                                        <ColumnDefinition Width="2*"/>
-                                                        <ColumnDefinition Width="1.7*"/>
-                                                        <ColumnDefinition Width="1.3*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <TextBlock Grid.Column="0" Text="{Binding NomorTampil}"
-                                                               Style="{StaticResource SelIdmNomor}"/>
-                                                    <TextBlock Grid.Column="1" Text="{Binding Bidang}"
-                                                               Style="{StaticResource SelIdmTebal}"/>
-                                                    <TextBlock Grid.Column="2" Text="{Binding Indikator}"
-                                                               Style="{StaticResource SelIdmTebal}"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding Skor}"
-                                                               Style="{StaticResource SelIdmAngka}"/>
-                                                    <TextBlock Grid.Column="4" Text="{Binding Keterangan}"
-                                                               Style="{StaticResource SelIdm}"/>
-                                                    <TextBlock Grid.Column="5" Text="{Binding Kegiatan}"
-                                                               Style="{StaticResource SelIdm}"/>
-                                                    <TextBlock Grid.Column="6" Text="{Binding Pihak}"
-                                                               Style="{StaticResource SelIdmKecil}"/>
-                                                </Grid>
-                                            </Border>
-                                            <DataTemplate.Triggers>
-                                                <DataTrigger Value="1">
-                                                    <DataTrigger.Binding>
-                                                        <Binding Path="(ItemsControl.AlternationIndex)"
-                                                                 RelativeSource="{RelativeSource AncestorType=ContentPresenter}"/>
-                                                    </DataTrigger.Binding>
-                                                    <Setter TargetName="baris" Property="Background"
-                                                            Value="{DynamicResource ZebraBrush}"/>
-                                                </DataTrigger>
-                                            </DataTemplate.Triggers>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <!-- Tinggi dibatasi agar kartu tabel tidak menggelembungkan
+                                     halaman sampai kepala kolom terdorong ke atas viewport.
+                                     Scrollbar selalu tampil supaya lebar kolom tidak
+                                     berubah ketika jumlah baris berubah. -->
+                                <ScrollViewer x:Name="BarisTabelIdm" MaxHeight="400"
+                                              VerticalScrollBarVisibility="Visible"
+                                              HorizontalScrollBarVisibility="Disabled"
+                                              Focusable="False"
+                                              AutomationProperties.Name="Baris rincian indikator IDM">
+                                    <ItemsControl ItemsSource="{Binding Indikator}" AlternationCount="2">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border x:Name="baris"
+                                                        BorderBrush="{DynamicResource BorderBrush}"
+                                                        BorderThickness="0,0,0,1" Padding="0,7">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="40"/>
+                                                            <ColumnDefinition Width="92"/>
+                                                            <ColumnDefinition Width="2*"/>
+                                                            <ColumnDefinition Width="84"/>
+                                                            <ColumnDefinition Width="2*"/>
+                                                            <ColumnDefinition Width="1.7*"/>
+                                                            <ColumnDefinition Width="1.3*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding NomorTampil}"
+                                                                   Style="{StaticResource SelIdmNomor}"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Bidang}"
+                                                                   Style="{StaticResource SelIdmTebal}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Indikator}"
+                                                                   Style="{StaticResource SelIdmTebal}"
+                                                                   TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Skor}"
+                                                                   Style="{StaticResource SelIdmAngka}"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding Keterangan}"
+                                                                   Style="{StaticResource SelIdm}"/>
+                                                        <TextBlock Grid.Column="5" Text="{Binding Kegiatan}"
+                                                                   Style="{StaticResource SelIdm}"/>
+                                                        <TextBlock Grid.Column="6" Text="{Binding Pihak}"
+                                                                   Style="{StaticResource SelIdmKecil}"/>
+                                                    </Grid>
+                                                </Border>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Value="1">
+                                                        <DataTrigger.Binding>
+                                                            <Binding Path="(ItemsControl.AlternationIndex)"
+                                                                     RelativeSource="{RelativeSource AncestorType=ContentPresenter}"/>
+                                                        </DataTrigger.Binding>
+                                                        <Setter TargetName="baris" Property="Background"
+                                                                Value="{DynamicResource ZebraBrush}"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
                             </StackPanel>
                         </ScrollViewer>
 

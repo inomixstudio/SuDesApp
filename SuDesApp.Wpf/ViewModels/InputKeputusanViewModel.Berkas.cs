@@ -1,19 +1,10 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
-using SuDesApp;
-using SuDesApp.Data.Models;
-using SuDesApp.Data.Repositories;
-using SuDesApp.GeneratorPdf;
 using SuDesApp.Utilities;
 using SuDesApp.Wpf.Mvvm;
-using SuDesApp.Wpf.Services;
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows;
 
 namespace SuDesApp.Wpf.ViewModels
 {
@@ -42,8 +33,15 @@ namespace SuDesApp.Wpf.ViewModels
                     _wordFilePath = string.Empty;
                     UpdateFileState();
 
-                    await _messageService.ShowInfoAsync(
-                        "Berkas PDF dipilih.\n\nIsi formulir (Nomor, Tanggal, Tentang, Keterangan) diisi manual ya — aplikasi tidak membaca isi berkas PDF.\n\nBerkas akan tersalin ke arsip saat data disimpan.");
+                    if (NaskahMenjadiBerkasArsip)
+                    {
+                        await PeringatkanLampiranDiabaikanAsync();
+                    }
+                    else
+                    {
+                        await _messageService.ShowInfoAsync(
+                            "Berkas PDF dipilih.\n\nIsi formulir (Nomor, Tanggal, Tentang, Keterangan) diisi manual ya — aplikasi tidak membaca isi berkas PDF.\n\nBerkas akan tersalin ke arsip saat data disimpan.");
+                    }
                     return;
                 }
 
@@ -54,6 +52,11 @@ namespace SuDesApp.Wpf.ViewModels
 
                 // Auto-isi otomatis setelah berkas dipilih.
                 await FillFromWordAsync();
+
+                if (NaskahMenjadiBerkasArsip)
+                {
+                    await PeringatkanLampiranDiabaikanAsync();
+                }
             }
             catch (Exception ex)
             {
@@ -69,6 +72,39 @@ namespace SuDesApp.Wpf.ViewModels
             ((AsyncRelayCommand)OpenWordFileCommand).RaiseCanExecuteChanged();
         }
 
+        /// <summary>Peringatan yang sama untuk Word dan PDF saat naskah sudah menang.</summary>
+        private Task PeringatkanLampiranDiabaikanAsync() => _messageService.ShowWarningAsync(
+            "Berkas dipilih, tetapi naskah halaman sudah berisi.\n\nSaat disimpan, aplikasi menerbitkan PDF dari naskah halaman; berkas ini tidak disalin ke arsip.\n\nKosongkan halaman naskah bila ingin memakai berkas ini.");
+
+        /// <summary>Membuka berkas yang baru dipilih atau yang tersimpan di arsip.</summary>
+        private async Task OpenAttachedFileAsync()
+        {
+            string? target = null;
+            if (!string.IsNullOrWhiteSpace(_wordFilePath)) target = _wordFilePath;
+            else if (!string.IsNullOrWhiteSpace(_pdfFilePath)) target = _pdfFilePath;
+            else if (!string.IsNullOrWhiteSpace(_storedFileName)) target = _repository.ResolveWordFullPath(_storedFileName);
+
+            if (string.IsNullOrWhiteSpace(target) || !File.Exists(target))
+            {
+                await _messageService.ShowWarningAsync("Berkas tidak ditemukan.");
+                return;
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = target,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Gagal membuka berkas: {Path}", target);
+                await _messageService.ShowErrorAsync("Gagal membuka berkas: " + ex.Message);
+            }
+        }
+
         private async Task FillFromWordAsync()
         {
             if (!HasWordFile) return;
@@ -81,9 +117,10 @@ namespace SuDesApp.Wpf.ViewModels
                 // Deteksi jenis dokumen dari isi berkas
                 var detectedType = WordTextParser.DetectDocumentType(content.FullText);
 
-                // PERDES tidak lagi menerima lampiran Word: naskahnya disusun
-                // sebagai halaman dan diterbitkan generator PDF. Berkas seperti
-                // ini dibatalkan supaya tidak tersimpan sebagai lampiran PERDES.
+                // Saat mengisi PERDES dari jenis lain, dokumen Word yang ternyata
+                // PERDES dibatalkan agar formulir tetap memakai naskah halaman.
+                // Saat sudah berada di alur PERDES, berkas tetap boleh dipilih,
+                // tetapi hanya dipakai bila naskah halaman masih kosong.
                 if (string.Equals(detectedType, "PERDES", StringComparison.OrdinalIgnoreCase) && !IsPerdes)
                 {
                     _wordFilePath = string.Empty;
@@ -112,6 +149,7 @@ namespace SuDesApp.Wpf.ViewModels
                         Title = (_editData != null ? "Edit " : "Input ") + LabelJenis(_jenisKeputusan);
                         OnPropertyChanged(nameof(IsPerdes));
                         OnPropertyChanged(nameof(IsBukanPerdes));
+                        OnPropertyChanged(nameof(NaskahMenjadiBerkasArsip));
                         // Lanjut ke pengisian otomatis di bawah dengan jenis yang baru.
                     }
                     else

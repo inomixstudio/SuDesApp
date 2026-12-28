@@ -38,10 +38,13 @@ namespace SuDesApp.Wpf.ViewModels
         /// <summary>Keterangan singkat bagian — tampil di statusbar halaman.</summary>
         public string DeskripsiStatus { get; }
 
+        // Status tampilan turunan, bukan keadaan kedua: hanya ViewModel pemilik
+        // daftar yang boleh menandainya, agar pilihan aktif tidak bisa menyimpang
+        // dari BagianAktif. Dibaca oleh style navigasi bersama (Tentang, ExImdb).
         public bool IsTerpilih
         {
             get => _isTerpilih;
-            set => SetProperty(ref _isTerpilih, value);
+            internal set => SetProperty(ref _isTerpilih, value);
         }
     }
 

@@ -9,6 +9,8 @@ namespace SuDesApp.Wpf.ViewModels
     // berkas utama dan modul status lain tidak bertambah panjang.
     public partial class MainWindowViewModel
     {
+        private const string JudulAndroidTerhubung = "Android terhubung";
+
         private readonly PemantauAndroidLatar? _pemantauAndroid;
         private readonly PenerbitanSinkronLatar? _penerbitanSinkron;
 
@@ -121,8 +123,11 @@ namespace SuDesApp.Wpf.ViewModels
                 // putaran pemeriksaan (20 detik) — supaya lonceng tidak banjir.
                 if (!string.Equals(_perangkatTerhubungTerakhir, nama, StringComparison.Ordinal))
                 {
+                    // Satu kabar koneksi per keadaan; buang versi lama dari sesi
+                    // sebelumnya supaya riwayat tidak menumpuk setiap aplikasi dibuka.
+                    _notifications.HapusPesanLama(JudulAndroidTerhubung);
                     _notifications.Success(
-                        "Android terhubung",
+                        JudulAndroidTerhubung,
                         $"Perangkat {nama} tersambung ke desktop dan sudah mengambil pengaturan desa.",
                         "sinkron-android");
                 }

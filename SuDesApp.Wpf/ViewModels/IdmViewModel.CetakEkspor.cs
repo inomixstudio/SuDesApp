@@ -45,7 +45,9 @@ namespace SuDesApp.Wpf.ViewModels
                 return;
             }
 
-            if (Hasil is not { } hasil) return;
+            if (!AdaDataIdm || Hasil is not { } hasil) return;
+            string kodeSaatMulai = _kodeDesa;
+            var dataSaatMulai = _data;
 
             if (_navigasi == null || _previewFactory == null)
             {
@@ -57,6 +59,16 @@ namespace SuDesApp.Wpf.ViewModels
             try
             {
                 var desa = await AmbilDesaAsync();
+                if (!string.Equals(kodeSaatMulai, _kodeDesa, StringComparison.Ordinal)
+                    || !ReferenceEquals(dataSaatMulai, _data)
+                    || !AdaDataIdm)
+                {
+                    // Desa atau data berganti saat laporan disiapkan: jangan
+                    // mencetak skor desa lama dengan kop desa baru.
+                    PesanStatus = string.Empty;
+                    return;
+                }
+
                 var data = LaporanIdmBuilder.Susun(
                     hasil, _data?.Seri.Tahun, desa, _data?.WaktuMuat, _jam());
 
@@ -99,6 +111,13 @@ namespace SuDesApp.Wpf.ViewModels
                 return new DesaData();
             }
         }
+
+        /// <summary>
+        /// Buka Pengaturan Surat pada bagian Data Desa. Halaman ini tidak
+        /// menyimpan data desa sendiri, jadi keadaan kosong harus punya jalan
+        /// langsung ke sumber yang harus dilengkapi.
+        /// </summary>
+        private void BukaPengaturanDesa() => _navigasi?.ShowSetelanBagianSurat(0);
 
         private void BukaSitus()
         {

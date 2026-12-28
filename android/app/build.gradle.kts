@@ -36,8 +36,8 @@ android {
         applicationId = "dev.sumberjaya.sudes.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21600
-        versionName = "2.16.0"
+        versionCode = 21601
+        versionName = "2.16.1"
     }
 
     buildTypes {

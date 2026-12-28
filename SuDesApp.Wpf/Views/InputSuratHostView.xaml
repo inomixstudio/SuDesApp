@@ -118,7 +118,8 @@
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="0,0,0,4">
             <Grid>
-                <ContentControl Content="{Binding InputView}" Margin="20,0,20,4"/>
+                <ContentControl Content="{Binding InputView}" Margin="20,0,20,4"
+                                IsEnabled="{Binding IsInputReady}"/>
             </Grid>
         </ScrollViewer>
         </DockPanel>

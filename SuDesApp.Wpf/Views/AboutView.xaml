@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:SuDesApp.Wpf.Controls"
              xmlns:about="clr-namespace:SuDesApp.Wpf.Views.About"
+             xmlns:local="clr-namespace:SuDesApp.Wpf.Views"
              xmlns:u="clr-namespace:SuDesApp.Wpf.Utilities"
              FontSize="14" SnapsToDevicePixels="True" UseLayoutRounding="True">
 
@@ -27,10 +28,14 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="About/AboutStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis"/>
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Grid Margin="20">
+    <!-- Tata letak responsif punya SATU keadaan: AboutView.Sempit. Nav, pemilih,
+         lencana, dan kartu detail menurunkan tampilannya dari keadaan itu; jangan
+         menambah flag lebar kedua di code-behind. -->
+    <Grid x:Name="AkarHalaman" Margin="20" SizeChanged="AkarHalaman_SizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -77,12 +82,14 @@
                         <TextBlock Text="{Binding VersiTampil}" FontWeight="Bold" FontSize="13"
                                    Foreground="{DynamicResource HeaderTextBrush}"/>
                     </Border>
-                    <Border Background="{DynamicResource LapisanLembutBrush}" CornerRadius="14" Padding="12,6" Margin="0,0,8,0">
+                    <Border x:Name="LencanaPerusahaan" Background="{DynamicResource LapisanLembutBrush}" CornerRadius="14" Padding="12,6" Margin="0,0,8,0"
+                            Visibility="{Binding Sempit, RelativeSource={RelativeSource AncestorType=local:AboutView}, Converter={StaticResource InverseBoolToVis}}">
                         <TextBlock Text="{Binding AssemblyCompany}" FontWeight="SemiBold" FontSize="11"
                                    Foreground="{DynamicResource HeaderSubtitleBrush}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="150"/>
                     </Border>
-                    <Border Background="{DynamicResource LapisanSedangBrush}" CornerRadius="14" Padding="12,6">
+                    <Border x:Name="LencanaFitur" Background="{DynamicResource LapisanSedangBrush}" CornerRadius="14" Padding="12,6"
+                            Visibility="{Binding Sempit, RelativeSource={RelativeSource AncestorType=local:AboutView}, Converter={StaticResource InverseBoolToVis}}">
                         <TextBlock FontSize="11" Foreground="{DynamicResource HeaderTextBrush}">
                             <Run Text="{Binding JumlahFitur, Mode=OneWay}"/><Run Text=" fitur  "/>
                             <Run Text="&#x2022;  "/>
@@ -142,12 +149,13 @@
         <!-- ====== Nav kiri + konten bagian aktif ====== -->
         <Grid Grid.Row="2" Margin="0,16,0,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="250"/>
+                <ColumnDefinition x:Name="KolomNav" Width="250"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- Panel navigasi kiri: jumlah bagian di kepala, identitas di kaki -->
-            <Border Grid.Column="0" Style="{StaticResource WaNavPanel}" Margin="0,0,16,0">
+            <Border x:Name="NavPanel" Grid.Column="0" Style="{StaticResource WaNavPanel}" Margin="0,0,16,0"
+                    Visibility="{Binding Sempit, RelativeSource={RelativeSource AncestorType=local:AboutView}, Converter={StaticResource InverseBoolToVis}}">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="10,4,10,10">
                         <TextBlock Text="PILIH BAGIAN" FontSize="11" FontWeight="Bold"
@@ -175,86 +183,145 @@
                         </StackPanel>
                     </Border>
 
-                    <ItemsControl ItemsSource="{Binding Bagian}">
-                        <ItemsControl.ItemTemplate>
+                    <!-- ListBox (bukan ItemsControl + MouseLeftButtonUp) supaya tiap
+                         bagian benar-benar fokusabel: Tab masuk, panah berpindah,
+                         Space/Enter memilih, dan pembaca layar melihatnya sebagai
+                         item daftar. Panel ini tetap bisa digulir saat tinggi
+                         jendela minimum. -->
+                    <ListBox x:Name="DaftarBagian" ItemsSource="{Binding Bagian}"
+                             SelectedItem="{Binding BagianAktif, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="Bagian Tentang Aplikasi">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="BorderThickness" Value="0"/>
+                                <Setter Property="Cursor" Value="Hand"/>
+                                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+                                <Setter Property="AutomationProperties.HelpText" Value="{Binding DeskripsiStatus}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <ContentPresenter/>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Tag="{Binding}" Style="{StaticResource WaNavItem}"
-                                        ToolTip="{Binding DeskripsiStatus}"
-                                        MouseLeftButtonUp="NavBagian_MouseLeftButtonUp">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Border Style="{StaticResource WaNavSelBar}"/>
-                                        <TextBlock Text="{Binding Ikon}" Style="{StaticResource WaNavItemIcon}"
-                                                   Width="22" Margin="0,0,10,0"/>
-                                        <TextBlock Text="{Binding Label}" Style="{StaticResource WaNavItemText}"
-                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                </Border>
+                                <Grid>
+                                    <Border Style="{StaticResource WaNavItem}"
+                                            ToolTip="{Binding DeskripsiStatus}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Style="{StaticResource WaNavSelBar}"/>
+                                            <TextBlock Text="{Binding Ikon}" Style="{StaticResource WaNavItemIcon}"
+                                                       Width="22" Margin="0,0,10,0"/>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource WaNavItemText}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <!-- Cincin fokus keyboard: highlight IsTerpilih saja
+                                         tidak cukup terlihat saat pengguna menekan Tab. -->
+                                    <Border x:Name="CincinFokus" BorderBrush="{DynamicResource AccentBrush}"
+                                            BorderThickness="1" CornerRadius="7" Opacity="0"
+                                            IsHitTestVisible="False"/>
+                                </Grid>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                                 Value="True">
+                                        <Setter TargetName="CincinFokus" Property="Opacity" Value="1"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </DockPanel>
             </Border>
 
-            <!-- Konten bagian aktif (satu per satu, dibuat lazy) -->
-            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                          Padding="0,0,4,0">
-                <ContentControl Content="{Binding}" Focusable="False">
-                    <ContentControl.Resources>
-                        <DataTemplate x:Key="TemplateDetailAplikasi">
-                            <about:BagianDetailAplikasiView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplateDetailLengkap">
-                            <about:BagianDetailLengkapView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplatePerusahaan">
-                            <about:BagianPerusahaanView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplatePersetujuan">
-                            <about:BagianPersetujuanView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplateFitur">
-                            <about:BagianFiturView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplateTeknologi">
-                            <about:BagianTeknologiView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplateTerimaKasih">
-                            <about:BagianTerimaKasihView/>
-                        </DataTemplate>
-                        <DataTemplate x:Key="TemplateDukungan">
-                            <about:BagianDukunganView/>
-                        </DataTemplate>
-                    </ContentControl.Resources>
-                    <ContentControl.Style>
-                        <Style TargetType="ContentControl">
-                            <Setter Property="ContentTemplate" Value="{StaticResource TemplateDetailAplikasi}"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="DetailLengkap">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplateDetailLengkap}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Perusahaan">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplatePerusahaan}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Persetujuan">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplatePersetujuan}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Fitur">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplateFitur}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Teknologi">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplateTeknologi}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="TerimaKasih">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplateTerimaKasih}"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Dukungan">
-                                    <Setter Property="ContentTemplate" Value="{StaticResource TemplateDukungan}"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </ContentControl.Style>
-                </ContentControl>
-            </ScrollViewer>
+            <!-- Konten bagian aktif (satu per satu, dibuat lazy). Pada lebar
+                 sempit, nav kiri diganti ComboBox di atas konten supaya kolom isi
+                 tidak lagi terhimpit oleh panel 250 px. -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <ComboBox x:Name="PemilihBagianSempit" Grid.Row="0"
+                          Visibility="{Binding Sempit, RelativeSource={RelativeSource AncestorType=local:AboutView}, Converter={StaticResource BoolToVis}}"
+                          Margin="0,0,0,12" ItemsSource="{Binding Bagian}"
+                          SelectedItem="{Binding BagianAktif, Mode=TwoWay}"
+                          DisplayMemberPath="Label"
+                          AutomationProperties.Name="Pilih bagian Tentang Aplikasi"/>
+
+                <ScrollViewer x:Name="KontenScroll" Grid.Row="1"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,0,4,0">
+                    <ContentControl Content="{Binding}" Focusable="False">
+                        <ContentControl.Resources>
+                            <DataTemplate x:Key="TemplateDetailAplikasi">
+                                <about:BagianDetailAplikasiView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplateDetailLengkap">
+                                <about:BagianDetailLengkapView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplatePerusahaan">
+                                <about:BagianPerusahaanView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplatePersetujuan">
+                                <about:BagianPersetujuanView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplateFitur">
+                                <about:BagianFiturView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplateTeknologi">
+                                <about:BagianTeknologiView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplateTerimaKasih">
+                                <about:BagianTerimaKasihView/>
+                            </DataTemplate>
+                            <DataTemplate x:Key="TemplateDukungan">
+                                <about:BagianDukunganView/>
+                            </DataTemplate>
+                        </ContentControl.Resources>
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Setter Property="ContentTemplate" Value="{StaticResource TemplateDetailAplikasi}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="DetailLengkap">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplateDetailLengkap}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Perusahaan">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplatePerusahaan}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Persetujuan">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplatePersetujuan}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Fitur">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplateFitur}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Teknologi">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplateTeknologi}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="TerimaKasih">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplateTerimaKasih}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BagianAktif.Kunci}" Value="Dukungan">
+                                        <Setter Property="ContentTemplate" Value="{StaticResource TemplateDukungan}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+                </ScrollViewer>
+            </Grid>
         </Grid>
 
         <!-- ====== Statusbar ====== -->

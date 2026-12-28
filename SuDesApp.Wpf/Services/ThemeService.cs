@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Windows;
 using Microsoft.Extensions.Logging;
@@ -8,67 +8,64 @@ using SuDesApp.Wpf.Themes;
 namespace SuDesApp.Wpf.Services
 {
     /// <summary>
-    /// Pengatur tema WPF — padanan penuh ThemeManager (WinForms).
-    /// Mendukung 11 tema warna: Light, Dark, Blue, Green, Pink, Slate,
-    /// HighContrast, Orbit, Ember, Kanagawa, Blossom
-    /// (plus Auto yang mengikuti mode gelap Windows).
+    /// Pengatur tema WPF. Mendukung sebelas tema warna (lihat
+    /// <see cref="ThemeCatalog"/>) plus **Auto** yang mengikuti mode terang/gelap
+    /// Windows — termasuk saat mode itu berubah ketika aplikasi berjalan.
     /// Menukar ResourceDictionary warna tema global (styles tetap di
     /// Themes/ThemeStyles.xaml) dan menyimpan pilihan ke
-    /// %APPDATA%\SuDesApp\theme.config — format yang sama dengan WinForms
-    /// sehingga preferensi tema dibagikan antar aplikasi.
+    /// %APPDATA%\SuDesApp\theme.config: berkas sebaris yang bisa dibaca jendela
+    /// splash sebelum layanan mana pun dibuat.
+    ///
+    /// Kelas ini adalah SATU-SATUNYA pemilik "tema yang sedang dipilih";
+    /// pemilih tema di sidebar hanya memproyeksikannya (lewat
+    /// <see cref="TemaBerubah"/>) dan tidak menyimpan salinan keadaan sendiri.
     /// </summary>
-    public class ThemeService
+    public class ThemeService : IDisposable
     {
-        public const string Light = ThemeCatalog.Light;
-        public const string Dark = ThemeCatalog.Dark;
-        public const string Blue = ThemeCatalog.Blue;
-        public const string Green = ThemeCatalog.Green;
-        public const string Pink = ThemeCatalog.Pink;
-        public const string Slate = ThemeCatalog.Slate;
-
-        /// <summary>Tema kontras tinggi opsional (WCAG AAA) untuk pengguna low vision.</summary>
-        public const string HighContrast = ThemeCatalog.HighContrast;
-
-        // — Tema adaptasi preset desain (berkas dihasilkan Tools/gen-tema-preset.py;
-        //   palet dikutip dari preset aslinya). —
-        /// <summary>Tema gelap-oranye (preset "Orbit").</summary>
-        public const string Orbit = ThemeCatalog.Orbit;
-        /// <summary>Tema gelap-merah (preset "Ember").</summary>
-        public const string Ember = ThemeCatalog.Ember;
-        /// <summary>Tema gelap-indigo (preset "Kanagawa").</summary>
-        public const string Kanagawa = ThemeCatalog.Kanagawa;
-        /// <summary>Tema terang-pink (preset "Blossom").</summary>
-        public const string Blossom = ThemeCatalog.Blossom;
-
         public const string Auto = ThemeCatalog.Auto;
 
         /// <summary>Tema default — hijau segar khas desa, terang dan profesional.</summary>
         public const string DefaultTheme = ThemeCatalog.DefaultTheme;
 
         private readonly ILogger<ThemeService> _logger;
+        private readonly string? _jalurConfigUji;
+        private readonly Func<bool>? _pembacaModeGelapUji;
         private string _current = DefaultTheme;
         private bool _isApplying = false;
+        private bool _memantauSistem = false;
 
         /// <summary>Dinyalakan setelah tema benar-benar diterapkan ke ResourceDictionary
-        /// aplikasi. Dipakai jendela untuk memperbarui ikonnya agar ikut warna tema.</summary>
+        /// aplikasi. Dipakai jendela untuk memperbarui ikonnya agar ikut warna tema, dan
+        /// pemilih sidebar untuk memindahkan tanda centang.</summary>
         public event Action? TemaBerubah;
 
         public ThemeService(ILogger<ThemeService> logger)
+            : this(logger, null, null)
+        {
+        }
+
+        /// <summary>
+        /// Seam uji: berkas preferensi dan pembaca mode gelap Windows bisa diganti.
+        /// Tanpa ini, penjaga perilaku menu tema menulis ke theme.config milik
+        /// pengguna sungguhan — uji yang mengubah preferensi orang bukan penjaga.
+        /// </summary>
+        internal ThemeService(
+            ILogger<ThemeService> logger,
+            string? jalurConfig,
+            Func<bool>? pembacaModeGelap)
         {
             _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+            _jalurConfigUji = jalurConfig;
+            _pembacaModeGelapUji = pembacaModeGelap;
             Restore();
         }
 
         public string Current => _current;
 
-        private string ConfigPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "SuDesApp", "theme.config");
-
-        /// <summary>Daftar tema yang tersedia (padanan GetAvailableThemes WinForms).</summary>
+        /// <summary>Daftar tema yang tersedia.</summary>
         public static string[] GetAvailableThemes() => ThemeCatalog.GetAvailableThemes();
 
-        /// <summary>Nama tampilan tema (padanan GetThemeDisplayName WinForms).</summary>
+        /// <summary>Nama tampilan tema.</summary>
         public static string GetDisplayName(string theme) => ThemeCatalog.GetDisplayName(theme);
 
         /// <summary>Deskripsi tema untuk tooltip dan bantuan aksesibilitas.</summary>
@@ -77,46 +74,34 @@ namespace SuDesApp.Wpf.Services
         /// <summary>Nama aksesibilitas tombol pilihan tema.</summary>
         public static string GetAccessibilityName(string theme) => ThemeCatalog.GetAccessibilityName(theme);
 
-        /// <summary>
-        /// Warna swatch (titik warna) untuk daftar menu Tema — gaya pemilih tema
-        /// aplikasi: setiap tema diwakili satu titik warna aksennya,
-        /// berbeda dari tema AKTIF sehingga pengguna melihat palet tiap tema
-        /// sebelum memilihnya. Karena mewakili tema LAIN, warna ini memang tidak
-        /// boleh mengikuti tema aktif — jadi dikodekan sebagai konstanta di sini,
-        /// bukan kunci tema.
-        /// </summary>
-        public static System.Windows.Media.Color WarnaSwatch(string theme) =>
-            ThemeCatalog.GetSwatch(theme); // Auto/unknown → biru
+        /// <summary>Selesaikan tema "Auto" mengikuti mode terang/gelap Windows.</summary>
+        public static string ResolveEffective(string theme) => ResolveEffective(theme, IsSystemDarkMode);
 
-        /// <summary>Selesaikan tema "Auto" mengikuti mode gelap sistem Windows.</summary>
-        public static string ResolveEffective(string theme)
+        internal static string ResolveEffective(string theme, Func<bool> pembacaModeGelap)
         {
             if (!Auto.Equals(theme, StringComparison.OrdinalIgnoreCase))
             {
                 return theme;
             }
-            return IsSystemDarkMode() ? Dark : Light;
+            return pembacaModeGelap() ? ThemeCatalog.Dark : ThemeCatalog.Light;
         }
 
         /// <summary>
         /// Baca tema tersimpan dari config TANPA menyentuh ResourceDictionary
         /// aplikasi. Dipakai jendela splash yang tampil sebelum ResourceDictionary
         /// tema dimuat, agar warnanya langsung sesuai pilihan pengguna.
+        /// Nilai dikembalikan dalam ejaan katalog (lihat <see cref="ThemeCatalog.Canonical"/>).
         /// </summary>
-        internal static string BacaTemaTersimpan()
+        internal static string BacaTemaTersimpan() => BacaTemaTersimpan(JalurConfig);
+
+        internal static string BacaTemaTersimpan(string jalur)
         {
             try
             {
-                string path = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "SuDesApp", "theme.config");
-                if (File.Exists(path))
+                if (File.Exists(jalur))
                 {
-                    string saved = File.ReadAllText(path).Trim();
-                    if (IsValidTheme(saved))
-                    {
-                        return saved;
-                    }
+                    string saved = File.ReadAllText(jalur).Trim();
+                    return ThemeCatalog.Canonical(saved);
                 }
             }
             catch (Exception ex)
@@ -129,13 +114,14 @@ namespace SuDesApp.Wpf.Services
         }
 
         /// <summary>URI ResourceDictionary sebuah tema (sudah melalui ResolveEffective bila perlu).</summary>
-        internal static Uri UriTema(string theme)
-        {
-            // Ordinal lookup matches the old switch: a noncanonical case falls
-            // back to Light even though saved theme validation ignores case.
-            var namaBerkas = ThemeCatalog.ResourceName(theme);
-            return PemuatanTema.Alamat($"Themes/{namaBerkas}Theme.xaml");
-        }
+        internal static Uri UriTema(string theme) =>
+            PemuatanTema.Alamat($"Themes/{ThemeCatalog.ResourceName(theme)}Theme.xaml");
+
+        private static string JalurConfig => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "SuDesApp", "theme.config");
+
+        private string JalurConfigTersimpan => _jalurConfigUji ?? JalurConfig;
 
         private static bool IsSystemDarkMode()
         {
@@ -157,28 +143,7 @@ namespace SuDesApp.Wpf.Services
         }
 
         /// <summary>Muat tema tersimpan dari file config (dipanggil saat startup).</summary>
-        public void Restore()
-        {
-            try
-            {
-                if (File.Exists(ConfigPath))
-                {
-                    var saved = File.ReadAllText(ConfigPath).Trim();
-                    // Nama tema lama (mis. "Emerald" atau "Google") tidak lagi dikenali
-                    // dan otomatis jatuh ke tema default di bawah ini.
-                    if (IsValidTheme(saved))
-                    {
-                        ApplyCore(saved);
-                        return;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Gagal membaca tema tersimpan");
-            }
-            ApplyCore(DefaultTheme);
-        }
+        public void Restore() => ApplyCore(BacaTemaTersimpan(JalurConfigTersimpan));
 
         /// <summary>Terapkan tema lalu simpan ke config. Nilai: Light/Dark/Blue/Green/Pink/Slate/HighContrast/Orbit/Ember/Kanagawa/Blossom/Auto.</summary>
         /// <summary>
@@ -189,21 +154,19 @@ namespace SuDesApp.Wpf.Services
         /// </summary>
         public bool Apply(string theme)
         {
-            if (!IsValidTheme(theme))
-            {
-                theme = DefaultTheme;
-            }
+            var dipilih = ThemeCatalog.Canonical(theme);
 
-            ApplyCore(theme);
+            ApplyCore(dipilih);
 
             try
             {
-                var dir = Path.GetDirectoryName(ConfigPath);
+                var jalur = JalurConfigTersimpan;
+                var dir = Path.GetDirectoryName(jalur);
                 if (!string.IsNullOrEmpty(dir))
                 {
                     Directory.CreateDirectory(dir);
                 }
-                File.WriteAllText(ConfigPath, _current);
+                File.WriteAllText(jalur, _current);
                 return true;
             }
             catch (Exception ex)
@@ -213,43 +176,59 @@ namespace SuDesApp.Wpf.Services
             }
         }
 
-        private static bool IsValidTheme(string? theme) => ThemeCatalog.IsValid(theme);
-
         private void ApplyCore(string theme)
         {
             if (_isApplying) return;
             _isApplying = true;
             try
             {
-                var effective = ResolveEffective(theme);
+                // "Auto" berjanji mengikuti Windows, jadi janji itu harus ditepati
+                // juga ketika Windows berganti mode saat aplikasi berjalan.
+                PasangPemantauanSistem(theme);
+
+                var effective = ResolveEffective(theme, _pembacaModeGelapUji ?? IsSystemDarkMode);
+                var targetUri = UriTema(effective);
 
                 var dictionaries = Application.Current?.Resources?.MergedDictionaries;
-                if (dictionaries == null)
+                if (dictionaries is null)
                 {
+                    // Belum ada aplikasi (utas splash, proses uji): preferensi tetap
+                    // tercatat, kamus akan dipasang saat Restore() berikutnya.
                     _current = theme;
                     return;
                 }
 
-                var targetUri = UriTema(effective);
-
-                // Cari dictionary warna tema yang sudah ada (bukan ThemeStyles.xaml).
+                // Kamus warna tema adalah kamus yang berkasnya bernama *Theme.xaml.
+                // ThemeStyles.xaml (gaya) dan PaletTetap.xaml (warna yang memang
+                // tetap) tidak cocok pola itu, jadi tidak perlu disaring lagi.
                 ResourceDictionary? themeDictionary = null;
                 foreach (var dict in dictionaries)
                 {
-                    if (dict.Source == null) continue;
-                    var src = dict.Source.ToString();
-                    if (src.EndsWith("Theme.xaml", StringComparison.OrdinalIgnoreCase) &&
-                        !src.EndsWith("ThemeStyles.xaml", StringComparison.OrdinalIgnoreCase))
+                    if (dict.Source is null) continue;
+                    if (dict.Source.OriginalString.EndsWith("Theme.xaml", StringComparison.OrdinalIgnoreCase))
                     {
                         themeDictionary = dict;
                         break;
                     }
                 }
 
-                if (themeDictionary == null)
+                // Menukar Source memaksa WPF mengurai ulang BAML kamus itu. Kalau
+                // pilihan dan tema efektif keduanya tidak berubah — klik tema yang
+                // sudah terpilih, atau denyut preferensi Windows yang tidak
+                // menyentuh Auto — tidak ada yang perlu ditukar dan tidak ada
+                // alasan membunyikan TemaBerubah. Uri tidak membandingkan nilai
+                // lewat operator ==, jadi alamatnya dibandingkan sebagai teks.
+                if (_current == theme
+                    && themeDictionary is not null
+                    && string.Equals(themeDictionary.Source?.OriginalString, targetUri.OriginalString,
+                                     StringComparison.OrdinalIgnoreCase))
                 {
-                    themeDictionary = new ResourceDictionary { Source = targetUri };
-                    dictionaries.Add(themeDictionary);
+                    return;
+                }
+
+                if (themeDictionary is null)
+                {
+                    dictionaries.Add(new ResourceDictionary { Source = targetUri });
                 }
                 else
                 {
@@ -264,6 +243,60 @@ namespace SuDesApp.Wpf.Services
             {
                 _isApplying = false;
             }
+        }
+
+        /// <summary>
+        /// Berlangganan perubahan preferensi Windows hanya bila pilihan pengguna
+        /// "Auto". Peristiwa ini datang dari utas pesan SystemEvents, bukan utas UI,
+        /// jadi pemakaiannya wajib lewat dispatcher halaman — dan hanya dispatcher
+        /// <c>Application.Current</c> yang boleh dipakai (lihat catatan AGENTS.md).
+        /// </summary>
+        private void PasangPemantauanSistem(string theme)
+        {
+            bool perlu = Auto.Equals(theme, StringComparison.OrdinalIgnoreCase)
+                         && Application.Current is not null;
+            if (perlu == _memantauSistem) return;
+
+            try
+            {
+                if (perlu) SystemEvents.UserPreferenceChanged += Sistem_PreferensiBerubah;
+                else SystemEvents.UserPreferenceChanged -= Sistem_PreferensiBerubah;
+                _memantauSistem = perlu;
+            }
+            catch (Exception ex)
+            {
+                // Tanpa pemantauan tema tetap berlaku sampai aplikasi dibuka lagi:
+                // kemunduran yang terlihat, bukan kegagalan.
+                _logger.LogWarning(ex, "Pemantauan mode gelap Windows tidak bisa dipasang.");
+            }
+        }
+
+        private void Sistem_PreferensiBerubah(object? sender, UserPreferenceChangedEventArgs e)
+        {
+            // Windows melaporkan mode terang/gelap lewat WM_SETTINGCHANGE dengan
+            // lParam "ThemeChanged", dan pemetaan .NET ke kategori mana pun bisa
+            // berubah antar rilis — jadi jangan menyaring kategori di sini.
+            // Yang murah dan tahan lama: baca ulang registri dan biarkan
+            // ApplyCore membuang sendiri bila tidak ada yang berubah.
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is null) return;
+
+            dispatcher.BeginInvoke(new Action(PerbaruiDariSistem));
+        }
+
+        /// <summary>
+        /// Resolusi ulang tema dari keadaan Windows sekarang. Dipanggil lewat
+        /// dispatcher saat SystemEvents mengetuk, dan langsung oleh uji: jalur
+        /// "janji Auto ditepati" harus bisa dibuktikan tanpa memalsukan peristiwa
+        /// sistem. ApplyCore membuang sendiri bila tidak ada yang berubah.
+        /// </summary>
+        internal void PerbaruiDariSistem() => ApplyCore(_current);
+
+        public void Dispose()
+        {
+            if (!_memantauSistem) return;
+            SystemEvents.UserPreferenceChanged -= Sistem_PreferensiBerubah;
+            _memantauSistem = false;
         }
     }
 }
