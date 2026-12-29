@@ -428,7 +428,14 @@ namespace SuDesApp.Wpf
 
             // Server lisensi lokal: menyala di latar belakang bila operator
             // mengaktifkannya; kegagalannya tidak menahan aplikasi dibuka.
-            MulaiServerLisensiLokal();
+            // Sakelar fitur: aktivasi lisensi sedang dimatikan secara produk
+            // (KonfigurasiFitur.LisensiAktif = false) — servernya tidak
+            // dinyalakan. Badan metodenya tidak diubah; hanya pemanggilannya
+            // yang gerbang (zona terkunci — alasan lengkap ada di commit).
+            if (KonfigurasiFitur.LisensiAktif)
+            {
+                MulaiServerLisensiLokal();
+            }
 
             // Pembersihan draft kedaluwarsa (> 30 hari): cek latar belakang setelah
             // MainWindow tampil — bila ada, tampilkan KONFIRMASI sebelum menghapus.
@@ -436,36 +443,49 @@ namespace SuDesApp.Wpf
                 _serviceProvider,
                 _serviceProvider.GetRequiredService<ILogger<App>>());
 
-            // ==== Pemantauan lisensi ====
-            // Setelah jendela utama tampil, cek lisensi di latar belakang (sekali
-            // kini, lalu berkala). Ini menyegarkan "cek terakhir" di dalam token
-            // sehingga masa tenggang offline dihitung dari koneksi terakhir yang
-            // benar-benar berhasil.
-            MulaiPemantauanLisensi();
+            // ==== Fitur lisensi & pengumuman (sakelar KonfigurasiFitur) ====
+            // Aktivasi lisensi sedang dimatikan secara produk: tidak ada
+            // pemantauan berkala, popup trial, denyut server, maupun pengumuman
+            // broadcast — semuanya bagian dari alur lisensi yang dibekukan,
+            // bukan dihapus. Gerbang di sini satu-satunya; badan masing-masing
+            // layanan tidak diubah.
+            if (KonfigurasiFitur.LisensiAktif)
+            {
+                // ==== Pemantauan lisensi ====
+                // Setelah jendela utama tampil, cek lisensi di latar belakang (sekali
+                // kini, lalu berkala). Ini menyegarkan "cek terakhir" di dalam token
+                // sehingga masa tenggang offline dihitung dari koneksi terakhir yang
+                // benar-benar berhasil.
+                MulaiPemantauanLisensi();
 
-            // ==== Pemberitahuan lisensi saat aplikasi dijalankan ====
-            // Instalasi baru: popup meminta memulai trial 30 hari (menu vital
-            // terkunci sampai itu terjadi). Trial habis: popup mengingatkan dan
-            // mengarahkan ke halaman pembayaran setiap aplikasi dibuka.
-            TampilkanPemberitahuanLisensi(mainWindow);
+                // ==== Pemberitahuan lisensi saat aplikasi dijalankan ====
+                // Instalasi baru: popup meminta memulai trial 30 hari (menu vital
+                // terkunci sampai itu terjadi). Trial habis: popup mengingatkan dan
+                // mengarahkan ke halaman pembayaran setiap aplikasi dibuka.
+                TampilkanPemberitahuanLisensi(mainWindow);
 
-            // Denyut sambungan: memulihkan chip status server lisensi tanpa
-            // menunggu halaman Langganan dibuka ulang (lihat DetakSambunganServer).
-            _serviceProvider!.GetRequiredService<SuDesApp.Services.DetakSambunganServer>().Mulai();
+                // Denyut sambungan: memulihkan chip status server lisensi tanpa
+                // menunggu halaman Langganan dibuka ulang (lihat DetakSambunganServer).
+                _serviceProvider!.GetRequiredService<SuDesApp.Services.DetakSambunganServer>().Mulai();
 
-            // ==== Pengumuman broadcast ====
-            // Informasi terbaru dari penyedia: dimulai 15 detik setelah jendela
-            // tampil (tidak menahan penggambaran awal), lalu menagih tiap 60
-            // detik. Popup hanya muncul untuk pengumuman yang belum pernah
-            // ditampilkan di perangkat ini — bukan tiap detak.
-            _serviceProvider!.GetRequiredService<Wpf.Services.PengumumanLatar>().Mulai();
+                // ==== Pengumuman broadcast ====
+                // Informasi terbaru dari penyedia: dimulai 15 detik setelah jendela
+                // tampil (tidak menahan penggambaran awal), lalu menagih tiap 60
+                // detik. Popup hanya muncul untuk pengumuman yang belum pernah
+                // ditampilkan di perangkat ini — bukan tiap detak.
+                _serviceProvider!.GetRequiredService<Wpf.Services.PengumumanLatar>().Mulai();
+            }
 
-            // ==== Deteksi data IDM tahun baru ====
+            // ==== Deteksi data IDM tahun baru (sakelar KonfigurasiFitur) ====
             // Portal pusat bisa menerbitkan tahun baru saat aplikasi sedang
             // dipakai. Pemantau ini membandingkan cadangan IDM terakhir dengan
             // jawaban portal (45 detik setelah tampil, lalu tiap enam jam) dan
             // mengirim notifikasi lonceng bila ada tahun yang lebih baru.
-            _serviceProvider!.GetRequiredService<Wpf.Services.PemantauIdmBaru>().Mulai();
+            // Menu IDM sedang dimatikan secara produk — pemantainya ikut mati.
+            if (KonfigurasiFitur.IdmAktif)
+            {
+                _serviceProvider!.GetRequiredService<Wpf.Services.PemantauIdmBaru>().Mulai();
+            }
         }
 
         /// <summary>Timer pembersihan tertunda mode diam-diam (null = tidak dijadwalkan).</summary>

@@ -1,6 +1,7 @@
 using System.IO;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SuDesApp.Configuration;
 using SuDesApp.Sinkron;
 using SuDesApp.Supabase;
 
@@ -43,6 +44,9 @@ public sealed class PenerbitanSinkronLatar : IDisposable
 
     public void Mulai()
     {
+        // Sakelar fitur: sinkron Android dimatikan secara produk — kop/skema
+        // tidak dipublikasikan berkala dan impor otomatis tidak jalan.
+        if (!KonfigurasiFitur.SinkronAndroidAktif) return;
         if (_berhenti) return;
         _timer.Change(JedaAwal, JedaAntar);
     }
@@ -63,8 +67,13 @@ public sealed class PenerbitanSinkronLatar : IDisposable
     /// <summary>
     /// Terbitkan sekarang (dipanggil saat pengaturan desa disimpan).
     /// Fire-and-forget dari pemanggil UI; kegagalan hanya dicatat.
+    /// Sakelar fitur: saat sinkron Android dimatikan, tidak ada yang terbit.
     /// </summary>
-    public void MintaTerbit() => _ = TerbitkanBilaPerluAsync(terpaksa: true);
+    public void MintaTerbit()
+    {
+        if (!KonfigurasiFitur.SinkronAndroidAktif) return;
+        _ = TerbitkanBilaPerluAsync(terpaksa: true);
+    }
 
     private async Task TerbitkanBilaPerluAsync(bool terpaksa = false)
     {

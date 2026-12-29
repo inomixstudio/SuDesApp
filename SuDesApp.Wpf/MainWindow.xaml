@@ -989,14 +989,18 @@
                            DockPanel.Dock="Left"
                            Foreground="{DynamicResource StatusBarTextBrush}"
                            FontSize="11" VerticalAlignment="Center"/>
-                <!-- Pembatas jelas antara info desa dan status IDM. -->
+                <!-- Pembatas jelas antara info desa dan status IDM — ikut
+                     sembunyi bersama status IDM saat fitur IDM dimatikan
+                     (sakelar KonfigurasiFitur), supaya tidak ada "|" menggantung. -->
                 <TextBlock Text="|"
                            DockPanel.Dock="Left"
+                           Visibility="{Binding StatusIdmVisible, Converter={StaticResource BoolToVis}}"
                            Foreground="{DynamicResource StatusBarTextBrush}"
                            Opacity="0.45"
                            FontSize="11" VerticalAlignment="Center" Margin="8,0"/>
                 <!-- Status IDM di samping info desa — sengaja teks biasa, BUKAN chip. -->
                 <TextBlock Text="{Binding StatusIdmTampil}"
+                           Visibility="{Binding StatusIdmVisible, Converter={StaticResource BoolToVis}}"
                            Foreground="{DynamicResource StatusBarTextBrush}"
                            FontSize="11" VerticalAlignment="Center"
                            ToolTip="Status IDM resmi (idm.kemendesa.go.id) dari data terakhir yang dimuat aplikasi"/>

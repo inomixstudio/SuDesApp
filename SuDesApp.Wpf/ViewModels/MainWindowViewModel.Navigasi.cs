@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SuDesApp.Configuration;
 using SuDesApp.ControlSurat;
 using SuDesApp.Data.Models;
 using SuDesApp.Data.Repositories;
@@ -285,6 +286,16 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private async Task ShowLanggananAsync()
         {
+            // Sakelar fitur: aktivasi lisensi dimatikan secara produk — halaman
+            // tidak pernah dibuka. Menu-nya sudah dicabut, tapi notifikasi lama
+            // (riwayat lonceng) mungkin masih menargetkan rute ini; gerbang di
+            // sini menutup semua pintu masuk sekaligus.
+            if (!KonfigurasiFitur.LisensiAktif)
+            {
+                _logger.LogInformation("Halaman Langganan tidak dibuka — aktivasi lisensi dinonaktifkan (KonfigurasiFitur.LisensiAktif).");
+                return;
+            }
+
             try
             {
                 var vm = BuatScopeHalaman().GetRequiredService<LanggananViewModel>();
@@ -310,6 +321,14 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private async Task BukaPusatAdministrasiAsync()
         {
+            // Sakelar fitur: halaman operator server lisensi dibekukan bersama
+            // aktivasi lisensi — tidak dibuka walau sesi pusat.
+            if (!KonfigurasiFitur.LisensiAktif)
+            {
+                _logger.LogInformation("Pusat administrasi tidak dibuka — aktivasi lisensi dinonaktifkan (KonfigurasiFitur.LisensiAktif).");
+                return;
+            }
+
             // Penjagaan kedua: walau menu hanya dibuat untuk akun pusat, tindakan
             // ini tidak pernah membuka halaman operator dari sesi akun desa.
             if (!AkunPusat.SesiIniPusat)
@@ -632,6 +651,15 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private async Task ShowIdmAsync()
         {
+            // Sakelar fitur: menu IDM dimatikan secara produk — halaman tidak
+            // dibuka (KonfigurasiFitur.IdmAktif). Rute lama dari notifikasi ikut
+            // tertutup lewat gerbang yang sama.
+            if (!KonfigurasiFitur.IdmAktif)
+            {
+                _logger.LogInformation("Halaman IDM tidak dibuka — menu IDM dinonaktifkan (KonfigurasiFitur.IdmAktif).");
+                return;
+            }
+
             try
             {
                 // Gunakan instance yang sudah ada jika masih tersedia
@@ -731,6 +759,14 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private async Task ShowSinkronAsync()
         {
+            // Sakelar fitur: sinkron Android dimatikan secara produk — halaman
+            // tidak dibuka (KonfigurasiFitur.SinkronAndroidAktif).
+            if (!KonfigurasiFitur.SinkronAndroidAktif)
+            {
+                _logger.LogInformation("Halaman Sinkron tidak dibuka — sinkron Android dinonaktifkan (KonfigurasiFitur.SinkronAndroidAktif).");
+                return;
+            }
+
             try
             {
                 var vm = BuatScopeHalaman().GetRequiredService<SinkronViewModel>();

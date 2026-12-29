@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using SuDesApp.Configuration;
 using SuDesApp.ControlSurat;
 using SuDesApp.Data.Models;
 using SuDesApp.Services;
@@ -237,8 +238,13 @@ public sealed class FeatureNavigationViewModel
         sotk.Description = "Susun SOTK dan rancangan Perdes SOTK yang tersambung ke Buku Perdes.";
         var apbdes = TambahTombol("APBDES", IkonMenu.Keuangan, "apbdes");
         apbdes.Description = "Arsip dokumen APBDes: Awal, Perubahan, dan Pertanggungjawaban — impor berkas Word, sunting rincian, simpan.";
-        IndeksDesa = TambahTombol("Indeks Desa & IDM", IkonMenu.Pembangunan, "idm");
-        IndeksDesa.Description = "Indeks Desa resmi Kemendesa: status & skor 2025 (enam dimensi), riwayat IDM lama IKS/IKE/IKL, tren tahunan, rincian indikator, dan laporan PDF.";
+        // Sakelar fitur: menu IDM dimatikan secara produk (KonfigurasiFitur.IdmAktif)
+        // — tombolnya tidak dibuat; konsumen properti IndeksDesa sudah cek null.
+        if (KonfigurasiFitur.IdmAktif)
+        {
+            IndeksDesa = TambahTombol("Indeks Desa & IDM", IkonMenu.Pembangunan, "idm");
+            IndeksDesa.Description = "Indeks Desa resmi Kemendesa: status & skor 2025 (enam dimensi), riwayat IDM lama IKS/IKE/IKL, tren tahunan, rincian indikator, dan laporan PDF.";
+        }
 
         Header("DATA WARGA");
         TambahTombol("Data Warga", IkonMenu.Warga, "warga");
@@ -253,20 +259,32 @@ public sealed class FeatureNavigationViewModel
         TambahTombol("Pengaturan Formulir", IkonMenu.Halaman, "pengaturan-formulir");
         TambahTombol("Kelola Pengguna", IkonMenu.Pengguna, "kelola-pengguna");
         TambahTombol("Cadangkan & Pulihkan", IkonMenu.Cadangkan, "cadangkan-pulihkan");
-        var sinkronAndroid = TambahTombol("Sinkron Android", IkonMenu.Sinkron, "sinkron-android");
-        sinkronAndroid.Description = "Tarik surat dari antrean Supabase dan pasang perangkat Android (QR).";
+        // Sakelar fitur: sinkron Android dimatikan secara produk — tombol dan
+        // rutenya tidak ditawarkan (KonfigurasiFitur.SinkronAndroidAktif).
+        if (KonfigurasiFitur.SinkronAndroidAktif)
+        {
+            var sinkronAndroid = TambahTombol("Sinkron Android", IkonMenu.Sinkron, "sinkron-android");
+            sinkronAndroid.Description = "Tarik surat dari antrean Supabase dan pasang perangkat Android (QR).";
+        }
         // Login akun Google dan arsip/cadangan Drive sudah DIgabung menjadi satu
         // halaman ringkas — satu tombol menu, satu rute.
         Google = TambahTombol("Google Drive & Arsip", IkonMenu.AkunGoogle, "google-drive");
         Google.Description = "Login akun Google, arsip surat, dan cadangan database — semuanya satu halaman.";
 
-        Header("AKTIVASI LISENSI");
-        Langganan = TambahTombol("Aktivasi Lisensi", IkonMenu.Langganan, "langganan");
-        Langganan.Description = "Aktivasi lisensi desa melalui kode aktivasi manual.";
-        if (AkunPusat.SesiIniPusat)
+        // Sakelar fitur: aktivasi lisensi dimatikan secara produk — header,
+        // tombol Langganan, dan Pusat Administrasi tidak dibuat (aplikasi
+        // gratis penuh). Konsumen properti ini (chip status bar,
+        // PerbaruiBarisPusatAdministrasi) sudah memeriksa null.
+        if (KonfigurasiFitur.LisensiAktif)
         {
-            PusatAdministrasi = TambahTombol("Pusat Administrasi", IkonMenu.PusatAdmin, "pusat-administrasi");
-            PusatAdministrasi.Description = "Halaman operator server lisensi di dalam aplikasi; perlu ID dan token admin server.";
+            Header("AKTIVASI LISENSI");
+            Langganan = TambahTombol("Aktivasi Lisensi", IkonMenu.Langganan, "langganan");
+            Langganan.Description = "Aktivasi lisensi desa melalui kode aktivasi manual.";
+            if (AkunPusat.SesiIniPusat)
+            {
+                PusatAdministrasi = TambahTombol("Pusat Administrasi", IkonMenu.PusatAdmin, "pusat-administrasi");
+                PusatAdministrasi.Description = "Halaman operator server lisensi di dalam aplikasi; perlu ID dan token admin server.";
+            }
         }
 
         Header("BANTUAN");

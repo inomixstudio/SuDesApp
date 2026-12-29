@@ -206,7 +206,12 @@ namespace SuDesApp.Wpf.ViewModels
             "Aplikasi administrasi dan surat-menyurat desa: pembuatan surat resmi ber-PDF, " +
             "register dan agenda digital, pencadangan otomatis ke Google Drive, serta ekspor " +
             "Excel, CSV, dan JSON — semuanya tetap tersimpan di komputer desa sendiri. " +
-            "Berlangganan bulanan atau tahunan untuk menopang pengembangan aplikasi ini.";
+            // Sakelar fitur: saat aktivasi lisensi nonaktif, aplikasi diposisikan
+            // gratis; kalimat langganan tetap ada di kode untuk diaktifkan kembali
+            // lewat KonfigurasiFitur.LisensiAktif.
+            (KonfigurasiFitur.LisensiAktif
+                ? "Berlangganan bulanan atau tahunan untuk menopang pengembangan aplikasi ini."
+                : "Aplikasi ini gratis digunakan — seluruh fitur terbuka tanpa aktivasi lisensi.");
 
         /// <summary>
         /// Seluruh fitur utama dalam satu daftar datar — dipakai untuk hitungan
@@ -262,11 +267,19 @@ namespace SuDesApp.Wpf.ViewModels
             "Surat & cetak" =>
                 "Pembuatan surat resmi, blanko NTCR, dan template surat sendiri — dari isian sampai PDF siap cetak.",
             "Data & arsip" =>
-                "Formulir, data kependudukan, agenda, buku SK/Perdes, serta arsip IDM dan APBDes — tercatat sekali, terbaca kapan saja.",
+                // Sakelar fitur: IDM nonaktif → kalimat pembuka tidak lagi
+                // menjanjikan arsip IDM (KonfigurasiFitur.IdmAktif).
+                KonfigurasiFitur.IdmAktif
+                    ? "Formulir, data kependudukan, agenda, buku SK/Perdes, serta arsip IDM dan APBDes — tercatat sekali, terbaca kapan saja."
+                    : "Formulir, data kependudukan, agenda, buku SK/Perdes, serta arsip APBDes — tercatat sekali, terbaca kapan saja.",
             "Perangkat desa & verifikasi" =>
                 "Struktur perangkat desa dan SK untuk banyak nama sekaligus.",
             "Layanan digital" =>
-                "API Desa untuk sistem lain serta sinkronisasi surat dari perangkat Android masuk register desktop.",
+                // Sakelar fitur: sinkron Android nonaktif → hanya API Desa yang
+                // diceritakan (KonfigurasiFitur.SinkronAndroidAktif).
+                KonfigurasiFitur.SinkronAndroidAktif
+                    ? "API Desa untuk sistem lain serta sinkronisasi surat dari perangkat Android masuk register desktop."
+                    : "API Desa untuk sistem lain membaca statistik dan data perangkat desa.",
             "Keamanan & pencadangan" =>
                 "Basis data tersimpan lokal, kredensial terlindungi, dan pencadangan otomatis ke Google Drive.",
             "Pembaruan & antarmuka" =>

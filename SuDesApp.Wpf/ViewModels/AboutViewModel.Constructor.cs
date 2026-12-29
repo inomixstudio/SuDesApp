@@ -45,16 +45,25 @@ namespace SuDesApp.Wpf.ViewModels
                 "— yang dipilih sebelum dicetak ke PDF atau diekspor Excel dari angka yang " +
                 "sama. API Desa menyediakan layanan HTTP lokal bagi sistem lain untuk membaca " +
                 "statistik agregat dan data perangkat desa, serta memverifikasi keaslian " +
-                "surat terbit melalui kode verifikasinya. Surat juga dapat dibuat di lapangan " +
-                "dari aplikasi Android milik desa: hasilnya diantarkan lewat antrean aman " +
-                "Supabase, diberi nomor resmi satu kali oleh desktop saat diimpor, dan masuk " +
-                "register yang sama tanpa mengetik ulang — sinkron otomatis berjalan di latar " +
-                "belakang tanpa perlu membuka halaman Sinkron Android.\n\n" +
+                "surat terbit melalui kode verifikasinya." +
+                // Sakelar fitur: cerita sinkron Android hanya muncul saat
+                // fiturnya aktif (KonfigurasiFitur.SinkronAndroidAktif).
+                (KonfigurasiFitur.SinkronAndroidAktif
+                    ? " Surat juga dapat dibuat di lapangan dari aplikasi Android milik desa: " +
+                      "hasilnya diantarkan lewat antrean aman Supabase, diberi nomor resmi satu " +
+                      "kali oleh desktop saat diimpor, dan masuk register yang sama tanpa " +
+                      "mengetik ulang — sinkron otomatis berjalan di latar belakang tanpa perlu " +
+                      "membuka halaman Sinkron Android."
+                    : string.Empty) +
+                "\n\n" +
                 "Pencadangan data otomatis ke Google Drive serta ekspor ke Excel, CSV, dan " +
                 "JSON. Koneksi akun Google aktif otomatis dari installer tanpa isian " +
                 "kredensial; salinan utama desa.db tetap berada di komputer desa, sedangkan " +
-                "cadangan yang diaktifkan diunggah ke Google Drive dan sinkron Android " +
-                "mengirim surat ke antrean Supabase. Halaman Cadangkan & Pulihkan " +
+                "cadangan yang diaktifkan diunggah ke Google Drive" +
+                (KonfigurasiFitur.SinkronAndroidAktif
+                    ? " dan sinkron Android mengirim surat ke antrean Supabase"
+                    : string.Empty) +
+                ". Halaman Cadangkan & Pulihkan " +
                 "menyediakan cadangan sekali klik, riwayat cadangan bertanggal, dan " +
                 "pemulihan dengan salinan keamanan otomatis sebelum database diganti.\n\n" +
                 "Pembaruan diperiksa dan diunduh dari GitHub Releases di latar belakang, " +
@@ -64,21 +73,29 @@ namespace SuDesApp.Wpf.ViewModels
                 "mengganti berkas yang berubah sehingga data dan pengaturan pengguna tidak " +
                 "tersentuh; perubahan besar memakai installer penuh yang ditandatangani " +
                 "Authenticode pada rilis resmi. Pemasangan berlangsung tanpa halaman " +
-                "konfirmasi, hanya dengan jendela kemajuan.\n\n" +
-                "SuDesApp berlangganan bulanan atau tahunan; langganan mengatur masa aktif " +
-                "aplikasi semata. Data surat, warga, dan formulir tersimpan di komputer desa " +
-                "masing-masing; salinannya hanya dikirim bila pencadangan Google Drive atau " +
-                "sinkron Android diaktifkan. Pembayaran " +
-                "dilakukan lewat QRIS statis atau transfer bank ke rekening pengelola, lalu " +
-                "dibukukan administrator di Pusat Administrasi. Status langganan diverifikasi dari token bertanda " +
-                "tangan ECDSA P-256 sehingga dapat diperiksa sepenuhnya saat koneksi " +
-                "terputus. Akun pusat dapat membuka Pusat Administrasi dari halaman " +
-                "Langganan untuk mengelola masa aktif desa; pada mode lokal, server lisensi " +
-                "menyala bersama aplikasi dan berhenti saat aplikasi ditutup. Koneksi " +
-                "terputus tidak menghambat pekerjaan desa: tersedia masa tenggang 7 hari " +
-                "setelah jatuh tempo. Bila langganan tetap berakhir, aplikasi menjadi " +
-                "baca-saja — data masih dapat dibaca, dicari, dan dicadangkan, sementara " +
-                "pembuatan surat baru ditolak sampai langganan diperpanjang.";
+                "konfirmasi, hanya dengan jendela kemajuan." +
+                // Sakelar fitur: paragraf langganan hanya diceritakan saat
+                // aktivasi lisensi aktif; saat nonaktif, aplikasi diposisikan
+                // gratis penuh (KonfigurasiFitur.LisensiAktif).
+                (KonfigurasiFitur.LisensiAktif
+                    ? "\n\nSuDesApp berlangganan bulanan atau tahunan; langganan mengatur masa aktif " +
+                      "aplikasi semata. Data surat, warga, dan formulir tersimpan di komputer desa " +
+                      "masing-masing; salinannya hanya dikirim bila pencadangan Google Drive atau " +
+                      "sinkron Android diaktifkan. Pembayaran " +
+                      "dilakukan lewat QRIS statis atau transfer bank ke rekening pengelola, lalu " +
+                      "dibukukan administrator di Pusat Administrasi. Status langganan diverifikasi dari token bertanda " +
+                      "tangan ECDSA P-256 sehingga dapat diperiksa sepenuhnya saat koneksi " +
+                      "terputus. Akun pusat dapat membuka Pusat Administrasi dari halaman " +
+                      "Langganan untuk mengelola masa aktif desa; pada mode lokal, server lisensi " +
+                      "menyala bersama aplikasi dan berhenti saat aplikasi ditutup. Koneksi " +
+                      "terputus tidak menghambat pekerjaan desa: tersedia masa tenggang 7 hari " +
+                      "setelah jatuh tempo. Bila langganan tetap berakhir, aplikasi menjadi " +
+                      "baca-saja — data masih dapat dibaca, dicari, dan dicadangkan, sementara " +
+                      "pembuatan surat baru ditolak sampai langganan diperpanjang."
+                    : "\n\nSuDesApp gratis digunakan: seluruh fitur dapat dipakai tanpa aktivasi " +
+                      "lisensi maupun pembayaran. Data surat, warga, dan formulir tersimpan di " +
+                      "komputer desa masing-masing; salinannya hanya dikirim bila pencadangan " +
+                      "Google Drive diaktifkan.");
 
             // Setiap butir membawa nama kelompoknya di depan; urutan tampil kelompok
             // ditentukan UrutanKelompokFitur, bukan urutan butir di daftar ini.
@@ -122,6 +139,16 @@ namespace SuDesApp.Wpf.ViewModels
                 ("Pembaruan & antarmuka", "Panduan awal interaktif dengan pelacakan kemajuan dan kiat pemakaian aplikasi"),
                 ("Data & arsip", "Form Tambah Warga: Dusun dan RT/RW diisi sekali, desa, kecamatan, dan kabupaten mengikuti Pengaturan Desa, serta alamat ringkas disusun otomatis")
             };
+
+            // Sakelar fitur: butir yang menjelaskan fitur yang sedang dimatikan
+            // tidak dit sebuah — tapi teksnya tetap di daftar ini. Nyalakan lagi
+            // KonfigurasiFitur-nya, butirnya kembali tanpa perlu mengedit teks.
+            if (!KonfigurasiFitur.LisensiAktif)
+                fitur.RemoveAll(f => f.Grup == "Langganan");
+            if (!KonfigurasiFitur.SinkronAndroidAktif)
+                fitur.RemoveAll(f => f.Teks.StartsWith("Sinkron Android:") || f.Teks.StartsWith("Pemasangan perangkat Android"));
+            if (!KonfigurasiFitur.IdmAktif)
+                fitur.RemoveAll(f => f.Teks.StartsWith("Halaman Indeks Desa & IDM"));
 
             Features = fitur.Select(f => f.Teks).ToList();
             FiturKelompok = UrutanKelompokFitur

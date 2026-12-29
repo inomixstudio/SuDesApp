@@ -341,8 +341,18 @@ namespace SuDesApp.Services
         /// </summary>
         public bool BacaSaja => Terkunci;
 
+        /// <summary>
+        /// Sakelar produk: bila true, gerbang lisensi dinonaktifkan — tidak ada
+        /// fitur yang pernah terkunci dan aplikasi berjalan gratis penuh
+        /// (lihat <c> KonfigurasiFitur.LisensiAktif</c>). Diisi dari komposisi
+        /// DI (App.Layanan); bawaannya false sehingga perilaku Core dan seluruh
+        /// uji lisensi tidak berubah, dan alur aktivasi tetap utuh untuk
+        /// diaktifkan kembali nanti.
+        /// </summary>
+        public bool GerbangDinonaktifkan { get; set; }
+
         /// <summary>Benar bila menu vital sedang terkunci.</summary>
-        public bool Terkunci => HitungTerkunci(_keadaan);
+        public bool Terkunci => !GerbangDinonaktifkan && HitungTerkunci(_keadaan);
 
         /// <summary>
         /// Benar bila cetak PDF terkunci. Daftar Hadir dikecualikan — pemanggil

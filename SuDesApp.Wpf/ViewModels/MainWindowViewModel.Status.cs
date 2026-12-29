@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SuDesApp.Configuration;
 using SuDesApp.ControlSurat;
 using SuDesApp.Data.Models;
 using SuDesApp.Data.Repositories;
@@ -43,7 +44,9 @@ namespace SuDesApp.Wpf.ViewModels
         private string _villageInfo = "DESA ... KECAMATAN ... KABUPATEN ...";
         private string _userName = "Operator";
         private string _screenInfo = string.Empty;
-        private string _statusIdmTampil = StatusIdmBar.BelumAdaData;
+        // Sakelar fitur: IDM dimatikan secara produk → teks status bar kosong
+        // sejak awal dan elemennya disembunyikan (StatusIdmVisible).
+        private string _statusIdmTampil = KonfigurasiFitur.IdmAktif ? StatusIdmBar.BelumAdaData : string.Empty;
 
         // ==== Indikator status langganan di statusbar (Full Service / Demo / Baca-saja) ====
         private string _langgananStatus = string.Empty;
@@ -113,11 +116,26 @@ namespace SuDesApp.Wpf.ViewModels
             private set => SetProperty(ref _statusIdmTampil, value);
         }
 
+        /// <summary>
+        /// Elemen status IDM di status bar (beserta pembatasnya) hanya terlihat
+        /// bila fitur IDM aktif — sakelar produk, nilainya konstan seumur sesi
+        /// jadi pengikatan sekali baca cukup.
+        /// </summary>
+        public bool StatusIdmVisible => KonfigurasiFitur.IdmAktif;
+
         /// <summary>Baca ulang status IDM dari cadangan (startup, simpan pengaturan, halaman IDM memuat data).</summary>
         private void SegarkanStatusIdm() => _ = SegarkanStatusIdmAsync();
 
         internal async Task SegarkanStatusIdmAsync()
         {
+            // Sakelar fitur: IDM dimatikan secara produk — tidak ada pembacaan
+            // cadangan/portal, teks status bar dikosongkan.
+            if (!KonfigurasiFitur.IdmAktif)
+            {
+                StatusIdmTampil = string.Empty;
+                return;
+            }
+
             try
             {
                 if (_idmSimpanan == null || _wilayah == null)
@@ -201,6 +219,19 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         private void TerapkanChipLisensi(SuDesApp.Services.PenjagaLisensi? penjaga)
         {
+            // Sakelar fitur: aktivasi lisensi dimatikan secara produk → chip
+            // tidak pernah tampil dan tidak ada gembok di sidebar. Gerbang
+            // fiturnya sendiri sudah terbuka lewat GerbangDinonaktifkan; ini
+            // murni lapisan tampilan.
+            if (!KonfigurasiFitur.LisensiAktif)
+            {
+                LanggananChipVisible = false;
+                LanggananStatus = string.Empty;
+                LanggananStatusTooltip = string.Empty;
+                _featureNavigation.TerapkanKunciLisensi(false, null);
+                return;
+            }
+
             LanggananChipVisible = penjaga is not null;
             if (penjaga is null)
             {

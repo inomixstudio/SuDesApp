@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SuDesApp.Configuration;
 using SuDesApp.Sinkron;
 
 namespace SuDesApp.Wpf.Services;
@@ -50,6 +51,10 @@ public sealed class PemantauAndroidLatar : IDisposable
 
     public void Mulai()
     {
+        // Sakelar fitur: sinkron Android dimatikan secara produk — pemantau
+        // tidak pernah jalan, chip status bar tidak pernah terisi, dan impor
+        // otomatis tidak terjadi. Kode utuh; nyalakan KonfigurasiFitur.
+        if (!KonfigurasiFitur.SinkronAndroidAktif) return;
         if (_berhenti) return;
         _timer.Change(JedaAwal, JedaAntar);
     }

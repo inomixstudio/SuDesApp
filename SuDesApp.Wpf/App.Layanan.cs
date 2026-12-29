@@ -139,6 +139,10 @@ namespace SuDesApp.Wpf
                     // tetap berjalan lokal, jadi ketergantungannya opsional.
                     sp.GetRequiredService<SuDesApp.Services.LanggananKlien>())
                 {
+                    // Sakelar fitur: aktivasi lisensi dimatikan secara produk →
+                    // gerbang tidak pernah mengunci fitur apa pun (aplikasi
+                    // gratis penuh). Nyalakan lagi lewat KonfigurasiFitur.
+                    GerbangDinonaktifkan = !KonfigurasiFitur.LisensiAktif,
                     // Properti lama dipertahankan untuk konfigurasi yang mungkin
                     // masih menyebutkannya; sejak alur trial 30 hari, instalasi
                     // baru selalu terkunci sampai trial dimulai/dibayar.
