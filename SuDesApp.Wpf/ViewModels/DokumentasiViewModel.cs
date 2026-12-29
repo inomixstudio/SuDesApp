@@ -244,6 +244,15 @@ namespace SuDesApp.Wpf.ViewModels
                     })
             };
 
+            // Sakelar fitur: panduan fitur yang dibekukan tidak ditawarkan —
+            // "Sumber resmi 2025" adalah dokumentasi Indeks Desa/IDM. Penghapusan
+            // WAJIB terjadi di sini (constructor) karena InitializeAsync menyusun
+            // ulang daftar kelompok: saat sakelar off, indeks kelompok bergeser,
+            // sehingga pencarian kelompok di sana wajib lewat NAMA (bukan indeks
+            // keras) supaya kelompok lain tidak tertimpa.
+            if (!KonfigurasiFitur.IdmAktif)
+                Kelompok = Kelompok.Where(k => k.Nama != "Sumber resmi 2025").ToList();
+
             var semua = Kelompok.SelectMany(k => k.Dokumen).ToList();
             foreach (var dokumen in semua)
             {
@@ -338,7 +347,11 @@ namespace SuDesApp.Wpf.ViewModels
                 : string.IsNullOrWhiteSpace(namaKabupaten)
                     ? "Referensi penomoran lokal belum tersedia karena kabupaten/kota belum dipilih."
                     : $"Referensi pola penomoran yang terverifikasi untuk {namaKabupaten} belum tersedia. Acuan regulasi yang ada belum cukup untuk memastikan format bawaan aplikasi.";
-            var panduanReferensi = kelompok[2];
+            // Cari kelompok panduan lewat NAMA, bukan indeks keras: saat sakelar
+            // IDM off, constructor sudah membuang "Sumber resmi 2025" sehingga
+            // posisi kelompok bergeser — indeks lama akan menimpa kelompok salah.
+            int indeksPanduan = kelompok.FindIndex(k => k.Nama == "Panduan & referensi");
+            var panduanReferensi = kelompok[indeksPanduan];
             var dokumenReferensi = panduanReferensi.Dokumen
                 .Where(d => d.JalurRelatif is not "referensi-penomoran-surat.md"
                     and not "referensi-penomoran-surat-bekasi.md")
@@ -362,7 +375,7 @@ namespace SuDesApp.Wpf.ViewModels
                 itemReferensi.PeriksaKeberadaan();
                 dokumenReferensi.Insert(0, itemReferensi);
             }
-            kelompok[2] = new KelompokDokumentasi(
+            kelompok[indeksPanduan] = new KelompokDokumentasi(
                 panduanReferensi.Nama,
                 keteranganReferensi,
                 dokumenReferensi);
