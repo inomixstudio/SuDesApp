@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using SuDesApp.Configuration;
 using SuDesApp.Wpf.Mvvm;
 
 namespace SuDesApp.Wpf.Services
@@ -189,6 +190,29 @@ namespace SuDesApp.Wpf.Services
         }
 
         /// <summary>
+        /// Sakelar fitur: notifikasi yang halaman tujuannya termasuk fitur yang
+        /// dimatikan (KonfigurasiFitur) tidak ditampilkan di lonceng. Ini menutup
+        /// dua lubang sekaligus: entri riwayat LAMA yang terpersisten sebelum
+        /// fiturnya dimatikan (MuatRiwayat), dan penambahan saat jalan dari
+        /// pengirim yang lupa menghentikan diri sendiri (Add). Mengklik baris
+        /// semacam itu memang no-op — gerbang rute di MainWindowViewModel.Show*Async
+        /// sudah tertutup — jadi menampilkannya hanya membuat baris mati dan
+        /// badge belum-dibaca berbohong. Berkas riwayat tidak ditulis ulang:
+        /// bila sakelar dinyalakan kembali, entri muncul lagi pada muatan berikut.
+        /// </summary>
+        private static bool TujuanFiturNonaktif(string? tujuanMenu) => tujuanMenu switch
+        {
+            // IDM — pengirim: PemantauIdmBaru (dihentikan di startup).
+            PemantauIdmBaru.TujuanMenu => !KonfigurasiFitur.IdmAktif,
+            // Sinkron Android — pengirim: kabar impor otomatis
+            // (MainWindowViewModel.Android); penghentinya ikut PemantauAndroidLatar.
+            "sinkron-android" => !KonfigurasiFitur.SinkronAndroidAktif,
+            // Lisensi — halaman Langganan dibekukan; tidak ada pengirim aktif tersisa.
+            "langganan" => !KonfigurasiFitur.LisensiAktif,
+            _ => false,
+        };
+
+        /// <summary>
         /// Isi lonceng dari sesi sebelumnya. Status belum-dibaca ikut dipulihkan
         /// supaya badge tidak berbohong setelah aplikasi dibuka lagi.
         /// </summary>
@@ -201,6 +225,11 @@ namespace SuDesApp.Wpf.Services
                 foreach (var item in _riwayat.Muat())
                 {
                     if (Items.Count >= _maxItems) break;
+
+                    // Sakelar fitur: entri lama dengan tujuan fitur nonaktif
+                    // tidak ikut dimuat ke lonceng (lihat TujuanFiturNonaktif).
+                    if (TujuanFiturNonaktif(item.TujuanMenu)) continue;
+
                     Items.Add(item);
                 }
 
@@ -329,6 +358,16 @@ namespace SuDesApp.Wpf.Services
             string? tujuanMenu = null,
             IReadOnlyList<NotificationAction>? actions = null)
         {
+            // Sakelar fitur: tolak di sumber — lonceng tidak boleh menerima
+            // notifikasi yang halamannya sedang dimatikan (lihat TujuanFiturNonaktif).
+            if (TujuanFiturNonaktif(tujuanMenu))
+            {
+                _logger.LogDebug(
+                    "Notifikasi '{Title}' tidak ditampilkan — fitur tujuannya dinonaktifkan (KonfigurasiFitur).",
+                    title);
+                return;
+            }
+
             var item = new NotificationItem(type, title, message, tujuanMenu, actions);
             JalankanDiUtasUi(() => AddCore(item), tunggu: false);
 

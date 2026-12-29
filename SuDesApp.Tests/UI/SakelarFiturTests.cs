@@ -218,6 +218,48 @@ namespace SuDesApp.Tests.UI
         }
 
         /// <summary>
+        /// Lonceng: entri riwayat LAMA yang tujuannya termasuk fitur dimatikan
+        /// tidak ikut dimuat (dan tidak menggelembungkan badge belum-dibaca),
+        /// sementara entri fitur aktif tetap tampil. Penambahan saat jalan ke
+        /// tujuan nonaktif ditolak di sumber — kalau tidak, lonceng menampilkan
+        /// baris yang diklik tidak melakukan apa-apa (gerbang rutenya sudah
+        /// tertutup) dan badge-nya berbohong.
+        /// </summary>
+        [Fact]
+        public void Lonceng_menyaring_notifikasi_fitur_yang_dimatikan()
+        {
+            UtasWpf.Jalankan(() =>
+            {
+                UtasWpf.PastikanAplikasi();
+
+                string jalurRiwayat = Path.Combine(_folder, "riwayat-notifikasi.json");
+                File.WriteAllText(jalurRiwayat, """
+                [
+                  { "Jenis": "Info", "Judul": "Data IDM baru", "Isi": "Tahun baru tersedia.", "Dibuat": "2026-12-01T08:00:00", "Tujuan": "idm", "Dibaca": false },
+                  { "Jenis": "Info", "Judul": "Pembaruan tersedia", "Isi": "Versi baru.", "Dibuat": "2026-12-02T08:00:00", "Tujuan": "pembaruan", "Dibaca": true }
+                ]
+                """);
+                var store = new RiwayatNotifikasiStore(jalurRiwayat, NullLogger<RiwayatNotifikasiStore>.Instance);
+                using var layanan = new NotificationService(NullLogger<NotificationService>.Instance, store);
+
+                Assert.Equal(
+                    KonfigurasiFitur.IdmAktif,
+                    layanan.Items.Any(i => i.TujuanMenu == "idm"));
+                Assert.Contains(layanan.Items, i => i.TujuanMenu == "pembaruan");
+
+                // Badge tidak berbohong: entri IDM belum dibaca — kalau tersaring,
+                // ia tidak dihitung.
+                Assert.Equal(KonfigurasiFitur.IdmAktif ? 1 : 0, layanan.UnreadCount);
+
+                // Saat jalan: pengirim ke tujuan nonaktif ditolak di sumber.
+                layanan.Add(NotificationType.Info, "IDM lagi", "Seharusnya tidak muncul.", "idm");
+                Assert.Equal(
+                    KonfigurasiFitur.IdmAktif,
+                    layanan.Items.Any(i => i.TujuanMenu == "idm"));
+            });
+        }
+
+        /// <summary>
         /// Stub IUnitOfWork — semua anggota melempar. VM hanya menyimpannya;
         /// InitializeAsync menelan galat repo lewat try/catch-nya sendiri, dan
         /// factory halaman tidak pernah dipanggil selama uji ini.
