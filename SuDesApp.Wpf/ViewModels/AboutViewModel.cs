@@ -95,7 +95,9 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         public IReadOnlyList<SumberFormulirKabupaten> FormulirKabupatenLain { get; }
 
-        // ===== Bagian "Perusahaan": SuDesApp — Sumberjaya Dev — PT Duta Publik =====
+        // ===== Bagian "Perusahaan": SuDesApp buatan Sumberjaya Dev =====
+        // Sumberjaya Dev adalah satu-satunya perusahaan pengembang; tidak ada
+        // lagi perusahaan induk/naungan yang ditampilkan di halaman ini.
 
         /// <summary>
         /// Nama merek pengembang tanpa titik penutup: atribut Company di csproj menulis
@@ -104,41 +106,14 @@ namespace SuDesApp.Wpf.ViewModels
         /// </summary>
         public string MerekPengembang => IdentitasAplikasi.Pengembang.TrimEnd('.', ' ');
 
-        /// <summary>Perusahaan induk yang menaungi pengembang aplikasi.</summary>
-        public string PerusahaanInduk { get; }
-
-        /// <summary>Badan hukum perusahaan induk (nama lengkap, bukan nama merek).</summary>
-        public string BadanHukumInduk { get; }
-
-        /// <summary>Bidang usaha perusahaan induk.</summary>
-        public string BidangInduk { get; }
-
-        /// <summary>Moto perusahaan induk seperti tertulis pada logonya.</summary>
-        public string MotoInduk { get; }
-
-        /// <summary>Penjelasan peran Sumberjaya Dev di dalam grup perusahaan.</summary>
+        /// <summary>Penjelasan Sumberjaya Dev sebagai perusahaan pengembang aplikasi ini.</summary>
         public string DeskripsiPengembang { get; }
-
-        /// <summary>Penjelasan perusahaan induk dan kaitannya dengan aplikasi ini.</summary>
-        public string DeskripsiInduk { get; }
-
-        /// <summary>Tautan situs perusahaan induk.</summary>
-        public string UrlDutaPublik { get; }
-
-        /// <summary>Teks situs perusahaan induk siap tampil.</summary>
-        public string DutaPublikTampil { get; }
 
         /// <summary>Logo penuh Sumberjaya Dev (markah + nama + moto).</summary>
         public BitmapSource? LogoSumberjayaDev { get; private set; }
 
-        /// <summary>Monogram Sumberjaya Dev untuk piring kecil di bagan naungan.</summary>
+        /// <summary>Monogram Sumberjaya Dev untuk piring kecil di bagan.</summary>
         public BitmapSource? IkonSumberjayaDev { get; private set; }
-
-        /// <summary>Logo penuh dutapublik.com (PT Duta Publik).</summary>
-        public BitmapSource? LogoDutaPublik { get; private set; }
-
-        /// <summary>Monogram Duta Publik untuk piring kecil di bagan naungan.</summary>
-        public BitmapSource? IkonDutaPublik { get; private set; }
 
         /// <summary>Penanda logo perusahaan sudah dimuat (sekali saja).</summary>
         private bool _logoPerusahaanDimuat;

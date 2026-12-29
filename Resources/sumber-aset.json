@@ -27,7 +27,7 @@
     "berkas": "Qris-Pembayaran.png",
     "deskripsi": "Kode QRIS statis untuk pembayaran langganan di halaman Langganan",
     "jenis_sumber": "aset-perusahaan",
-    "sumber": "QRIS merchant PT Duta Publik Dwitama; isinya dijaga lebih ketat oleh uji QrTerbundel_BerisiNmidMerchantYangDiharapkan (NMID diuraikan dari payload EMVCo)",
+    "sumber": "QRIS merchant pembayaran langganan (NMID diuraikan dari payload EMVCo); ganti aset ini bila merchant berganti",
     "sha256": "6feb2870615da75cc720d9acac323610f56aee61115ffd4c2db11215dfc9dd72",
     "diperiksa": "2026-10-18"
   },
@@ -45,22 +45,6 @@
     "jenis_sumber": "aset-perusahaan",
     "sumber": "Aset merek Sumberjaya Dev — internal, tanpa URL publik",
     "sha256": "f290603f60d002e9f6216fa02baf42c3d1bffe0fd89f2653519fb069c961c834",
-    "diperiksa": "2026-10-18"
-  },
-  {
-    "berkas": "Logo-DutaPublik.png",
-    "deskripsi": "Logo PT Duta Publik (perusahaan induk) di halaman Tentang",
-    "jenis_sumber": "aset-perusahaan",
-    "sumber": "Aset merek PT Duta Publik — internal, tanpa URL publik",
-    "sha256": "4e877d53684026ce2aec239d1b370b658e7f1559401ada85bc2f7fc4042dae6f",
-    "diperiksa": "2026-10-18"
-  },
-  {
-    "berkas": "Ikon-DutaPublik.png",
-    "deskripsi": "Versi ikon merek PT Duta Publik di halaman Tentang",
-    "jenis_sumber": "aset-perusahaan",
-    "sumber": "Aset merek PT Duta Publik — internal, tanpa URL publik",
-    "sha256": "efdccb4fedb0093f74e45598da7e22e65a17f423854eafcdcdfb83424f7b3c28",
     "diperiksa": "2026-10-18"
   }
 ]

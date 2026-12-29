@@ -1,6 +1,6 @@
 # Syarat dan Ketentuan (Terms of Service) — SuDesApp
 
-> Status dokumen: **berlaku sejak 19 Oktober 2026 · Versi 1.0**
+> Status dokumen: **berlaku sejak 28 Desember 2026 · Versi 1.1**
 >
 > Dengan memasang, mengaktifkan, atau memakai SuDesApp, Anda menyatakan telah
 > membaca dan menyetujui syarat ini. Bila tidak setuju, jangan gunakan
@@ -13,9 +13,8 @@
 
 Syarat ini adalah perjanjian antara:
 
-- **PT Duta Publik** melalui unit pengembangan perangkat lunaknya,
-  **Sumberjaya Dev** ("Kami"), sebagai penyedia aplikasi, server lisensi, dan
-  dukungan; dan
+- **Sumberjaya Dev** ("Kami"), sebagai pengembang dan penyedia aplikasi,
+  server lisensi, dan dukungan; dan
 - **Pemerintah desa, kelurahan, kecamatan, atau instansi** yang memasang dan
   memakai aplikasi ("Anda").
 
@@ -113,7 +112,7 @@ Anda tidak boleh:
    lisensi, Server Lisensi, dukungan, dan penggunaan merek. Larangan pada
    bagian 4.3 berlaku pada layanan tersebut, bukan pada hak yang sudah
    diberikan lisensi MIT atas kode sumber.
-3. Nama **SuDesApp**, **Sumberjaya Dev**, dan **Duta Publik** beserta logonya
+3. Nama **SuDesApp** dan **Sumberjaya Dev** beserta logonya
    adalah merek Kami. Anda tidak boleh memakai merek itu untuk menyesatkan
    pihak lain tentang asal aplikasi atau dukungan resmi.
 4. Dokumentasi dan materi pendukung boleh disalin untuk keperluan internal
@@ -361,7 +360,7 @@ versi baru.
 
 - Surel: [sumberjayadev@gmail.com](mailto:sumberjayadev@gmail.com)
 - Repositori & laporan bug: [github.com/inomixstudio/SuDesApp](https://github.com/inomixstudio/SuDesApp)
-- Perusahaan: PT Duta Publik — unit Sumberjaya Dev, [dutapublik.com](https://dutapublik.com)
+- Perusahaan: Sumberjaya Dev, [sumberjaya.freedev.app](https://sumberjaya.freedev.app)
 
 ---
 

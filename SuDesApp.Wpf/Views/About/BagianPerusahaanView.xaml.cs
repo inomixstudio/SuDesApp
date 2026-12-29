@@ -6,9 +6,10 @@ using SuDesApp.Wpf.ViewModels;
 namespace SuDesApp.Wpf.Views.About
 {
     /// <summary>
-    /// Bagian "Perusahaan" pada halaman Tentang Aplikasi: bagan naungan
-    /// (PT Duta Publik → Sumberjaya Dev → SuDesApp) serta kartu kedua perusahaan
-    /// beserta logonya. Isinya seluruhnya dari AboutViewModel; kode di sini hanya
+    /// Bagian "Perusahaan" pada halaman Tentang Aplikasi: bagan
+    /// (Sumberjaya Dev → SuDesApp) serta kartu pengembang beserta logonya.
+    /// SuDesApp adalah buatan Sumberjaya Dev — tidak ada perusahaan induk yang
+    /// ditampilkan. Isinya seluruhnya dari AboutViewModel; kode di sini hanya
     /// membuka tautan yang diklik.
     /// </summary>
     public partial class BagianPerusahaanView : UserControl

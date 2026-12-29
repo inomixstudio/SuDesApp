@@ -49,7 +49,7 @@ dipakai saat build dan tidak ikut ke installer atau hasil publish.
   desa; hak atas lambang tetap milik pemerintah daerah masing-masing.
 - Times New Roman adalah merek dagang The Monotype Corporation. Berkas font
   disertakan untuk memastikan hasil cetak konsisten di komputer desa.
-- Nama, logo, dan identitas Sumberjaya Dev/PT Duta Publik tidak dilisensikan
+- Nama, logo, dan identitas Sumberjaya Dev tidak dilisensikan
   untuk dipakai sebagai merek produk turunan.
 
 Bila Anda menemukan pustaka yang belum tercantum atau atribusi yang keliru,

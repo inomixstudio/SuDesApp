@@ -257,7 +257,7 @@ Kode sumber SuDesApp dilisensikan **MIT** — lihat [`LICENSE`](LICENSE).
 Penggunaan aplikasi untuk pemerintahan desa mengikuti
 [`docs/langganan-dan-lisensi.md`](docs/langganan-dan-lisensi.md) dan
 [`docs/syarat-ketentuan.md`](docs/syarat-ketentuan.md). Nama, logo, dan
-identitas Sumberjaya Dev/PT Duta Publik tidak ikut dilisensikan untuk dipakai
+identitas Sumberjaya Dev tidak ikut dilisensikan untuk dipakai
 sebagai merek produk turunan.
 
 Pustaka pihak ketiga yang dipakai (Dapper, SQLite, Npgsql, Google API,
@@ -308,5 +308,4 @@ paling sering dibutuhkan:
   [Security Advisories](https://github.com/inomixstudio/SuDesApp/security/advisories/new),
   bukan issue publik.
 - **Surel** — <sumberjayadev@gmail.com>
-- **Situs pengembang** — <https://sumberjaya.freedev.app> ·
-  [PT Duta Publik](https://dutapublik.com)
+- **Situs pengembang** — <https://sumberjaya.freedev.app>

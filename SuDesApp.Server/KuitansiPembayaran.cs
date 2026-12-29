@@ -83,7 +83,7 @@ public static class KuitansiPembayaran
         html.Append("<div><h1>Kuitansi Pembayaran</h1>");
         html.Append("<p class=\"nomor\">No. ").Append(E(nomor)).Append("</p></div>");
         html.Append("<div class=\"penerbit\"><strong>Sumberjaya Dev</strong><br>");
-        html.Append("<span>Unit pengembangan perangkat lunak PT Duta Publik</span><br>");
+        html.Append("<span>Pengembangan perangkat lunak &amp; aplikasi desa</span><br>");
         html.Append("<span>SuDesApp — Sistem Surat Desa</span></div>");
         html.Append("</header>");
 

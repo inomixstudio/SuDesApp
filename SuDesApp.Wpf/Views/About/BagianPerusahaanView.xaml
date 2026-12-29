@@ -12,29 +12,29 @@
     <!--
         Bagian "Perusahaan": siapa yang membuat dan merawat SuDesApp.
 
-        Struktur halaman mengikuti pertanyaan pengguna secara berurutan:
-        1. bagan naungan — sekilas terbaca bahwa Sumberjaya Dev berada di bawah
-           PT Duta Publik dan SuDesApp adalah produknya;
-        2. kartu perusahaan induk — logo + badan hukum + bidang usaha + tautan;
-        3. kartu pengembang — logo + peran + saluran kontak.
+        Struktur halaman:
+        1. bagan — Sumberjaya Dev sebagai perusahaan pengembang dan SuDesApp
+           sebagai produknya;
+        2. kartu pengembang — logo + peran + saluran kontak.
 
-        Logo perusahaan berlatar terang, jadi keduanya diletakkan di atas piring
-        putih (PiringLogo) agar tampil sama di seluruh tema, termasuk tema gelap
-        dan kontras tinggi.
+        SuDesApp adalah buatan Sumberjaya Dev — tidak ada perusahaan induk atau
+        naungan yang ditampilkan. Logo perusahaan berlatar terang, jadi diletakkan
+        di atas piring putih (PiringLogo) agar tampil sama di seluruh tema,
+        termasuk tema gelap dan kontras tinggi.
     -->
     <!-- Root menegaskan ulang DataContext ke VM halaman (lihat BagianDetailAplikasiView). -->
     <Grid DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=views:AboutView}}">
         <StackPanel>
 
-            <!-- ======================= 1. Bagan naungan ======================= -->
+            <!-- ==================== 1. Bagan pengembang → produk ==================== -->
             <Border Style="{StaticResource AboutCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                         <Border Style="{StaticResource AccentSectionBar}"/>
-                        <TextBlock Text="STRUKTUR PERUSAHAAN" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="PENGEMBANG &amp; PRODUK" Style="{StaticResource SectionTitle}"/>
                     </StackPanel>
                     <TextBlock Style="{StaticResource SectionSubtitle}" Margin="0,0,0,18"
-                               Text="SuDesApp dibangun dan dirawat Sumberjaya Dev — unit pengembangan perangkat lunak di bawah naungan PT Duta Publik."/>
+                               Text="SuDesApp adalah buatan Sumberjaya Dev — perusahaan pengembang perangkat lunak dan aplikasi ini."/>
 
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -46,47 +46,20 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Simpul induk: monogram Duta Publik -->
+                        <!-- Simpul pengembang: monogram Sumberjaya Dev -->
                         <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource PiringIkonBagan}">
-                            <Image Source="{Binding IkonDutaPublik}" Stretch="Uniform" Width="40" Height="32"
-                                   ToolTip="Duta Publik — dutapublik.com"/>
+                            <Image Source="{Binding IkonSumberjayaDev}" Stretch="Uniform" Width="32" Height="40"
+                                   ToolTip="Sumberjaya Dev — perusahaan pengembang aplikasi"/>
                         </Border>
                         <Border Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource BaganSimpul}">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding PerusahaanInduk}" FontSize="13" FontWeight="Bold"
-                                               Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
-                                    <Border Style="{StaticResource BaganLencana}">
-                                        <TextBlock Text="Perusahaan induk" Style="{StaticResource BaganLencanaTeks}"/>
-                                    </Border>
-                                </StackPanel>
-                                <TextBlock Text="{Binding BidangInduk}" FontSize="11" Margin="0,3,0,0"
-                                           TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Penghubung induk → pengembang -->
-                        <StackPanel Grid.Row="1" Grid.Column="0">
-                            <Border Style="{StaticResource BaganGaris}"/>
-                            <TextBlock Style="{StaticResource BaganUjung}"/>
-                        </StackPanel>
-
-                        <!-- Simpul pengembang: monogram Sumberjaya Dev -->
-                        <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource PiringIkonBagan}">
-                            <Image Source="{Binding IkonSumberjayaDev}" Stretch="Uniform" Width="32" Height="40"
-                                   ToolTip="Sumberjaya Dev — software developer"/>
-                        </Border>
-                        <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource BaganSimpul}">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding MerekPengembang}" FontSize="13" FontWeight="Bold"
                                                Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
                                     <Border Style="{StaticResource BaganLencana}">
-                                        <TextBlock Text="Unit teknologi" Style="{StaticResource BaganLencanaTeks}"/>
+                                        <TextBlock Text="Pengembang aplikasi" Style="{StaticResource BaganLencanaTeks}"/>
                                     </Border>
                                 </StackPanel>
                                 <TextBlock Text="Pengembangan perangkat lunak &amp; aplikasi" FontSize="11" Margin="0,3,0,0"
@@ -95,17 +68,17 @@
                         </Border>
 
                         <!-- Penghubung pengembang → produk -->
-                        <StackPanel Grid.Row="3" Grid.Column="0">
+                        <StackPanel Grid.Row="1" Grid.Column="0">
                             <Border Style="{StaticResource BaganGaris}"/>
                             <TextBlock Style="{StaticResource BaganUjung}"/>
                         </StackPanel>
 
                         <!-- Simpul produk: ikon aplikasi -->
-                        <Border Grid.Row="4" Grid.Column="0" Style="{StaticResource PiringIkonBagan}">
+                        <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource PiringIkonBagan}">
                             <Image Source="{Binding AppLogo}" Stretch="Uniform" Width="36" Height="36"
                                    ToolTip="{Binding AssemblyTitle}"/>
                         </Border>
-                        <Border Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource BaganSimpul}">
+                        <Border Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource BaganSimpul}">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding AssemblyProduct}" FontSize="13" FontWeight="Bold"
@@ -122,54 +95,7 @@
                 </StackPanel>
             </Border>
 
-            <!-- ==================== 2. Kartu perusahaan induk ==================== -->
-            <Border Style="{StaticResource AboutCard}">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                        <Border Style="{StaticResource AccentSectionBar}"/>
-                        <TextBlock Text="PERUSAHAAN INDUK" Style="{StaticResource SectionTitle}"/>
-                    </StackPanel>
-                    <TextBlock Text="{Binding DeskripsiInduk}" Style="{StaticResource SectionSubtitle}" Margin="0,0,0,14"/>
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Border Grid.Column="0" Style="{StaticResource PiringLogo}" Padding="14,12">
-                            <Image Source="{Binding LogoDutaPublik}" Stretch="Uniform" Width="260" Height="54"
-                                   ToolTip="{Binding DutaPublikTampil}"/>
-                        </Border>
-
-                        <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding PerusahaanInduk}" Style="{StaticResource MerekJudul}"/>
-                            <TextBlock FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondaryBrush}">
-                                <Run Text="Badan hukum:"/><Run Text=" "/><Run Text="{Binding BadanHukumInduk, Mode=OneWay}"/>
-                            </TextBlock>
-                            <TextBlock Text="{Binding BidangInduk}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
-                            <TextBlock Text="{Binding MotoInduk}" Style="{StaticResource MerekMoto}"/>
-
-                            <Border Tag="{Binding UrlDutaPublik}" Margin="0,12,0,0" HorizontalAlignment="Left"
-                                    Style="{StaticResource TautanKartu}"
-                                    MouseLeftButtonUp="Tautan_MouseLeftButtonUp"
-                                    ToolTip="{Binding UrlDutaPublik}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{x:Static u:IkonMenu.Dunia}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0" FontFamily="{StaticResource AppIconFont}"/>
-                                    <TextBlock FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextBrush}">
-                                        <Run Text="Kunjungi"/><Run Text=" "/><Run Text="{Binding DutaPublikTampil, Mode=OneWay}"/>
-                                    </TextBlock>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Grid>
-                </StackPanel>
-            </Border>
-
-            <!-- ===================== 3. Kartu pengembang ===================== -->
+            <!-- ===================== 2. Kartu pengembang ===================== -->
             <Border Style="{StaticResource AboutCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">

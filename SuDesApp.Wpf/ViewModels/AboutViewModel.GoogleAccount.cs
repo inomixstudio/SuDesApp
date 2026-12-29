@@ -90,9 +90,9 @@ namespace SuDesApp.Wpf.ViewModels
         }
 
         /// <summary>
-        /// Logo Sumberjaya Dev dan PT Duta Publik — dipanggil sekali, saat bagian
-        /// Perusahaan dibuka. Gagal memuat tidak menghentikan halaman: kartu
-        /// perusahaan tetap tampil lengkap dengan teksnya.
+        /// Logo Sumberjaya Dev — dipanggil sekali, saat bagian Perusahaan dibuka.
+        /// Gagal memuat tidak menghentikan halaman: kartu perusahaan tetap tampil
+        /// lengkap dengan teksnya.
         /// </summary>
         private void MuatLogoPerusahaan()
         {
@@ -104,13 +104,9 @@ namespace SuDesApp.Wpf.ViewModels
             _logoPerusahaanDimuat = true;
             LogoSumberjayaDev = MuatResource("Logo-SumberjayaDev.png");
             IkonSumberjayaDev = MuatResource("Ikon-SumberjayaDev.png");
-            LogoDutaPublik = MuatResource("Logo-DutaPublik.png");
-            IkonDutaPublik = MuatResource("Ikon-DutaPublik.png");
 
             OnPropertyChanged(nameof(LogoSumberjayaDev));
             OnPropertyChanged(nameof(IkonSumberjayaDev));
-            OnPropertyChanged(nameof(LogoDutaPublik));
-            OnPropertyChanged(nameof(IkonDutaPublik));
         }
 
         /// <summary>

@@ -192,30 +192,15 @@ namespace SuDesApp.Wpf.ViewModels
             FormulirKarawangTampil = "infosadaradmindukkarawang.id";
             EmailPengembangTampil = "sumberjayadev@gmail.com";
 
-            // Bagian "Perusahaan": SuDesApp dikembangkan Sumberjaya Dev, unit
-            // pengembangan perangkat lunak di bawah naungan PT Duta Publik.
-            PerusahaanInduk = "PT Duta Publik";
-            BadanHukumInduk = "PT Duta Publik Dwitama";
-            BidangInduk = "Media pers dan penerbitan daring — dutapublik.com";
-            MotoInduk = "\u201CTajam, Faktual, Terpercaya\u201D";
-            UrlDutaPublik = "https://dutapublik.com";
-            DutaPublikTampil = "dutapublik.com";
-
-            DeskripsiInduk =
-                "PT Duta Publik adalah perusahaan induk yang menaungi Sumberjaya Dev, " +
-                "termasuk seluruh pengembangan aplikasi ini. Melalui badan hukum PT Duta " +
-                "Publik Dwitama, perusahaan ini bergerak di bidang media pers dan " +
-                "penerbitan daring — salah satunya dutapublik.com dengan moto " +
-                "\u201cTajam, Faktual, Terpercaya\u201d — serta menaungi unit teknologi " +
-                "yang membangun perangkat lunaknya sendiri.";
-
+            // Bagian "Perusahaan": SuDesApp adalah buatan Sumberjaya Dev — satu-satunya
+            // perusahaan pengembang; tidak ada lagi perusahaan induk/naungan.
             DeskripsiPengembang =
-                "Sumberjaya Dev adalah unit pengembangan perangkat lunak di bawah naungan " +
-                "PT Duta Publik. Di sinilah SuDesApp dirancang, dibangun, dan dirawat — dari " +
-                "surat resmi ber-PDF, register dan agenda digital, hingga pembaruan dan " +
-                "dukungan teknis bagi desa pengguna. Kritik, saran, dan laporan gangguan " +
-                "aplikasi ditangani melalui saluran resminya; informasi terbaru tersedia di " +
-                "website sumberjaya.freedev.app.";
+                "Sumberjaya Dev adalah perusahaan pengembang perangkat lunak dan aplikasi " +
+                "ini. Aplikasi ini asli buatan Sumberjaya Dev: di sinilah SuDesApp dirancang, " +
+                "dibangun, dan dirawat — dari surat resmi ber-PDF, register dan agenda " +
+                "digital, hingga pembaruan dan dukungan teknis bagi desa pengguna. Kritik, " +
+                "saran, dan laporan gangguan aplikasi ditangani melalui saluran resminya; " +
+                "informasi terbaru tersedia di website sumberjaya.freedev.app.";
 
             Teknologi = new List<TeknologiItem>
             {
@@ -272,7 +257,7 @@ namespace SuDesApp.Wpf.ViewModels
             Bagian = new List<AboutBagianViewModel>
             {
                 new("DetailAplikasi", "\u2139", "Detail aplikasi", "Identitas resmi aplikasi dan keadaan instalasi pada komputer ini."),
-                new("Perusahaan", "\U0001F3E2", "Perusahaan", "Sumberjaya Dev, unit pengembangan perangkat lunak di bawah naungan PT Duta Publik."),
+                new("Perusahaan", "\U0001F3E2", "Perusahaan", "Sumberjaya Dev, perusahaan pengembang perangkat lunak dan aplikasi ini."),
                 new("Persetujuan", "\U0001F512", "Persetujuan dokumen", "Versi Kebijakan Privasi dan Syarat & Ketentuan yang disetujui di komputer ini."),
                 new("DetailLengkap", "\U0001F4C4", "Detail lengkap", "Deskripsi lengkap SuDesApp dari metadata rilis."),
                 new("Fitur", "\u2B50", "Fitur utama", "Fitur utama yang tersedia di SuDesApp."),

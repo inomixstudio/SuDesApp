@@ -1,6 +1,6 @@
 # Kebijakan Privasi (Privacy Policy) — SuDesApp
 
-> Status dokumen: **berlaku sejak 19 Oktober 2026 · Versi 1.0**
+> Status dokumen: **berlaku sejak 28 Desember 2026 · Versi 1.1**
 >
 > Ringkasnya: **data warga tetap tinggal di komputer desa.** Server lisensi
 > hanya menerima data langganan (kode aktivasi, nama desa, tagihan, dan
@@ -22,7 +22,7 @@ satu pihak saja. Peran tiap pihak berbeda dan penting untuk dipahami:
 | Pihak | Peran | Data yang dipegang |
 |---|---|---|
 | Pemerintah desa/kelurahan pengguna | **Pengendali Data Pribadi** | data warga, keluarga, surat, arsip, keuangan desa |
-| PT Duta Publik melalui unit Sumberjaya Dev | **Prosesor** untuk data langganan; pengembang aplikasi | kode aktivasi, nama desa, tagihan, perangkat, bukti pembayaran |
+| Sumberjaya Dev | **Prosesor** untuk data langganan; pengembang aplikasi | kode aktivasi, nama desa, tagihan, perangkat, bukti pembayaran |
 | Warga/pemohon layanan desa | **Subjek Data Pribadi** | data yang diserahkan kepada desa |
 
 Karena desa adalah pengendali, permintaan warga untuk melihat, memperbaiki,
@@ -31,8 +31,7 @@ Kami membantu desa memenuhi permintaan itu sejauh data yang kami simpan
 (bagian 4 dan 8).
 
 **Kontak kami:** [sumberjayadev@gmail.com](mailto:sumberjayadev@gmail.com) ·
-[github.com/inomixstudio/SuDesApp](https://github.com/inomixstudio/SuDesApp) ·
-[dutapublik.com](https://dutapublik.com)
+[github.com/inomixstudio/SuDesApp](https://github.com/inomixstudio/SuDesApp)
 
 ---
 
@@ -344,7 +343,7 @@ kami.
 
 - Surel: [sumberjayadev@gmail.com](mailto:sumberjayadev@gmail.com)
 - Repositori: [github.com/inomixstudio/SuDesApp](https://github.com/inomixstudio/SuDesApp)
-- Perusahaan: PT Duta Publik — unit Sumberjaya Dev, [dutapublik.com](https://dutapublik.com)
+- Perusahaan: Sumberjaya Dev, [sumberjaya.freedev.app](https://sumberjaya.freedev.app)
 
 Kami berupaya membalas dalam **7 hari kerja**. Bila jawaban kami belum
 memuaskan, Anda dapat menyampaikan pengaduan kepada otoritas pengawasan
