@@ -206,10 +206,35 @@ public class PdfCetakUkuranKertasTests
     {
         if (PrinterSettings.InstalledPrinters.Count == 0) return; // kontainer tanpa printer
 
+        // Driver yang diprobe harus determinan — bukan printer DEFAULT mesin, yang
+        // keadaan defaultnya berpindah-pindah: 2026-12-29 default berganti ke
+        // EPSON L120 dan guard ini gagal walau kode aplikasi tidak berubah sama
+        // sekali. Hasil pengukuran GetHdevmode dengan ukuran F4 kustom di mesin
+        // itu: PDF-XChange Lite membawa ukuran aplikasi (dmPaperSize=256
+        // DMPAPER_USER, 214,9 x 329,9 mm); Microsoft Print to PDF dan Fax
+        // menormalkan ke Letter, EPSON ke A4 — DEVMODE driver penormal memang
+        // tidak membawa ukuran kustom, dan bukan itu janji uji ini. Penanganan
+        // driver penormal/paksa-lembar-kecil hidup di jalur cetak aplikasi:
+        // fallback PdfPrintLayout (HasilCetak + peringatan kertas) yang dijaga
+        // tes lain di berkas ini. Driver pengikut dicabut dari mesin → uji
+        // dilewati, sama seperti kasus tanpa printer.
+        const string driverPengikut = "PDF-XChange Lite";
+        bool adaDriverPengikut = false;
+        foreach (string nama in PrinterSettings.InstalledPrinters)
+        {
+            if (string.Equals(nama, driverPengikut, StringComparison.OrdinalIgnoreCase))
+            {
+                adaDriverPengikut = true;
+                break;
+            }
+        }
+
+        if (!adaDriverPengikut) return;
+
         using var printDocument = new PrintDocument();
         try
         {
-            printDocument.PrinterSettings = new PrinterSettings();
+            printDocument.PrinterSettings = new PrinterSettings { PrinterName = driverPengikut };
             if (!printDocument.PrinterSettings.IsValid) return;
 
             PaperSize kustom = PdfPrintLayout.BuatKertasKustom(F4LebarIn, F4TinggiIn)!;
